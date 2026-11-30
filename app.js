@@ -49,6 +49,7 @@
     dailyObjective = null,
     settingsReturn = "stm",
     PI2 = 6.2832,
+    giftBoxUnlockMs = 90 * 60 * 1000,
     TL = 40;
   var save = {
     u: 1,
@@ -71,6 +72,12 @@
       if (!Number.isFinite(save.audio.effects)) save.audio.effects = 100;
     }
   } catch (e) {}
+  function normalizePlayerName(name) {
+    return typeof name === "string"
+      ? Array.from(name.trim().replace(/\s+/g, " ")).slice(0, 20).join("")
+      : "";
+  }
+  save.playerName = normalizePlayerName(save.playerName);
   function utcDate() {
     return new Date().toISOString().slice(0, 10);
   }
@@ -87,6 +94,10 @@
     save.eco.levels = save.eco.levels || {};
     save.eco.rings = save.eco.rings || {};
     save.eco.loginDate = save.eco.loginDate || "";
+    var savedLoginStreak = Number(save.eco.loginStreak);
+    save.eco.loginStreak = Number.isFinite(savedLoginStreak)
+      ? Math.max(0, Math.min(7, Math.floor(savedLoginStreak)))
+      : save.eco.loginDate ? 1 : 0;
     save.eco.achievements = save.eco.achievements || {};
     save.eco.owned = save.eco.owned || ["classic"];
     save.eco.equipped = save.eco.equipped || {};
@@ -98,7 +109,14 @@
       ? save.eco.boxes.slice(0, 3)
       : [null, null, null];
     while (save.eco.boxes.length < 3) save.eco.boxes.push(null);
-    save.eco.pendingBox = !!save.eco.pendingBox;
+    save.eco.boxes.forEach(function (box) {
+      if (box && Number.isFinite(box.earnedAt))
+        box.unlockAt = box.earnedAt + giftBoxUnlockMs;
+    });
+    var pendingBoxCount = Number(save.eco.pendingBox);
+    save.eco.pendingBox = Number.isFinite(pendingBoxCount)
+      ? Math.max(0, Math.floor(pendingBoxCount))
+      : 0;
     save.eco.dailyRewards = save.eco.dailyRewards || {};
     save.u = save.u || 1;
   }
@@ -122,15 +140,45 @@
     updateBalances();
     return true;
   }
+  var LOGIN_TRAIL_REWARDS = [
+    { bc:100, label:"+100 BC", icon:"coin" },
+    { bc:100, label:"+100 BC", icon:"coin" },
+    { bc:0, label:"Streetlight ×1", power:"torch", icon:"icons/street-light.png" },
+    { bc:150, label:"+150 BC", icon:"coin" },
+    { bc:0, label:"Shield ×1", power:"shield", icon:"icons/shield.png" },
+    { bc:200, label:"+200 BC", icon:"coin" },
+    { bc:300, label:"+300 BC + Box", giftBox:true, icon:"icons/gift.png" },
+  ];
   function awardLogin() {
     var date = utcDate();
     if (save.eco.loginDate === date) return 0;
-    if (grantOrSpend("login:" + date, 100, "login", { date: date })) {
-      save.eco.loginDate = date;
-      persist();
-      return 100;
+    var yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+      previousStreak = save.eco.loginStreak,
+      day = save.eco.loginDate === yesterday && previousStreak < 7
+        ? previousStreak + 1
+        : 1,
+      reward = LOGIN_TRAIL_REWARDS[day - 1],
+      ledgerKey = "bc:login:" + date,
+      alreadyAwarded = save.eco.ledger.some(function (entry) {
+        return entry.key === ledgerKey;
+      });
+    if (!alreadyAwarded) {
+      save.eco.balance += reward.bc;
+      save.eco.ledger.push({
+        key:ledgerKey,
+        amount:reward.bc,
+        type:"login",
+        details:{ date:date, day:day },
+        at:Date.now(),
+      });
     }
-    return 0;
+    save.eco.loginDate = date;
+    save.eco.loginStreak = day;
+    if (!alreadyAwarded && reward.power) save.eco.power[reward.power]++;
+    if (!alreadyAwarded && reward.giftBox) earnGiftBox("login-trail:" + date);
+    persist();
+    updateBalances();
+    return alreadyAwarded ? 0 : reward.bc;
   }
   function claimAchievement(id, title, reward) {
     var catalogReward = Math.max(400, Math.min(1000, Math.trunc(Number(reward) || 400)));
@@ -142,7 +190,7 @@
     return true;
   }
   var BALL_CATALOG = [
-    { id:"classic", name:"Classic", rarity:"Common", price:500, colors:["#fff0ed","#ff9a8a","#b81c1c"], preview:"●" },
+    { id:"classic", name:"Classic", rarity:"Common", price:0, colors:["#fff0ed","#ff9a8a","#b81c1c"], preview:"●" },
     { id:"ocean", name:"Ocean", rarity:"Common", price:500, colors:["#d6fbff","#28a9df","#114b9b"], preview:"●" },
     { id:"mint", name:"Mint", rarity:"Common", price:500, colors:["#d0ffe1","#43d69b","#167359"], preview:"●" },
     { id:"sunset", name:"Sunset", rarity:"Uncommon", price:1000, colors:["#fff0a0","#ff9c32","#bc3b2b"], preview:"●" },
@@ -154,12 +202,13 @@
   var PORTAL_CATALOG = [{ id:"aurora", name:"Aurora Portal", rarity:"Epic", price:3000, preview:"◎", colors:["#14335a","#78e6c2"] }];
   function updateBalances() {
     if ($("dashboard-balance"))
-      $("dashboard-balance").textContent = "◯ " + save.eco.balance + " BC";
+      $("dashboard-balance-value").textContent = save.eco.balance;
     if ($("shop-balance"))
-      $("shop-balance").textContent = "◯ " + save.eco.balance + " BC";
+      $("shop-balance-value").textContent = save.eco.balance;
   }
   function updateDashboard() {
     var world = Math.min(MAX_LEVEL, Math.max(1, Number(save.u) || 1));
+    $("dashboard-player-name").textContent = save.playerName || "Player";
     $("dashboard-level").textContent = "World " + world + " / " + MAX_LEVEL;
     $("dashboard-world").textContent = TH[world - 1].n;
     $("dashboard-progress").style.width =
@@ -177,42 +226,78 @@
   }
   function placePendingBox() {
     if (!save.eco.pendingBox) return;
+    var placed = false;
     for (var i = 0; i < 3; i++) {
-      if (!save.eco.boxes[i]) {
+      if (save.eco.pendingBox > 0 && !save.eco.boxes[i]) {
         var now = Date.now();
-        save.eco.boxes[i] = { id:"box-" + now + "-" + i, earnedAt:now, unlockAt:now + 10800000 };
-        save.eco.pendingBox = false;
-        persist();
-        break;
+        save.eco.boxes[i] = { id:"box-" + now + "-" + i, earnedAt:now, unlockAt:now + giftBoxUnlockMs };
+        save.eco.pendingBox--;
+        placed = true;
       }
     }
+    if (placed) persist();
   }
-  function earnGiftBox(challengeKey) {
-    if (save.eco.dailyRewards[challengeKey]) return false;
-    save.eco.dailyRewards[challengeKey] = true;
+  function earnGiftBox(rewardKey) {
+    if (save.eco.dailyRewards[rewardKey]) return false;
+    save.eco.dailyRewards[rewardKey] = true;
     var now = Date.now();
     for (var i = 0; i < 3; i++) {
       if (!save.eco.boxes[i]) {
-        save.eco.boxes[i] = { id:"box-" + now + "-" + i, earnedAt:now, unlockAt:now + 10800000 };
+        save.eco.boxes[i] = { id:"box-" + now + "-" + i, earnedAt:now, unlockAt:now + giftBoxUnlockMs };
         persist();
         return true;
       }
     }
-    save.eco.pendingBox = true;
+    save.eco.pendingBox++;
     persist();
     return true;
+  }
+  function renderLoginTrail() {
+    var streak = Math.max(0, Math.min(7, save.eco.loginStreak));
+    var path = '<svg class="login-trail-path" viewBox="0 0 700 270" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline points="50,192 150,68 250,192 350,68 450,192 550,68 650,192"></polyline></svg>';
+    $("login-trail-map").innerHTML = path + LOGIN_TRAIL_REWARDS.map(function (reward, index) {
+      var day = index + 1,
+        claimed = day <= streak,
+        current = day === streak,
+        icon = reward.icon === "coin"
+          ? '<span class="bc-coin login-trail-coin" aria-hidden="true">BC</span>'
+          : '<img src="' + reward.icon + '" alt="">';
+      return '<div class="login-trail-node' + (claimed ? " claimed" : "") +
+        (current ? " current" : "") + '" data-day="' + day + '" role="listitem" aria-label="Day ' +
+        day + ', ' + reward.label + (claimed ? ', completed' : ', upcoming') + '">' +
+        '<span class="login-trail-day">Day ' + day + '</span>' +
+        '<span class="login-trail-token">' + icon +
+        (claimed ? '<span class="login-trail-check" aria-hidden="true">✓</span>' : "") +
+        '</span><span class="login-trail-reward">' + reward.label + '</span></div>';
+    }).join("");
+    $("login-trail-claim").textContent =
+      save.eco.loginDate === utcDate() ? "Claimed today ✓" : "Login reward collected";
+    $("login-trail-claim").disabled = true;
+    updateLoginTrailCountdown();
+  }
+  function updateLoginTrailCountdown() {
+    var now = new Date(),
+      nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    $("login-next-reward").textContent =
+      "Next reward in " + formatTime(nextDay - Date.now());
   }
   function renderGiftSlots() {
     if (!$("dashboard-gift-slots")) return;
     placePendingBox();
     $("dashboard-gift-slots").innerHTML = save.eco.boxes.map(function (box, i) {
       if (!box) return '<div class="gift-slot"><span>Gift Box Slot ' + (i + 1) + '<br><small>Empty</small></span></div>';
+      var giftImage = '<img class="gift-box-image" src="icons/gift.png" alt="">';
       var remaining = box.unlockAt - Date.now();
       if (remaining <= 0)
-        return '<button class="gift-slot ready" data-box="' + i + '"><span>Gift Box<br><small>Ready / Open</small></span></button>';
-      return '<div class="gift-slot"><span>Gift Box<br><small>' + formatTime(remaining) + '</small></span></div>';
+        return '<button class="gift-slot ready has-box" type="button" data-box="' + i + '" aria-label="Open gift box in slot ' + (i + 1) + '">' +
+          giftImage + '<span><small>Tap to open</small></span></button>';
+      return '<div class="gift-slot has-box"><img class="gift-box-image" src="icons/gift.png" alt="Gift box">' +
+        '<span><small>Unlocks in ' + formatTime(remaining) + '</small></span></div>';
     }).join("") +
-      (save.eco.pendingBox ? '<p class="pending-box">Gift Box storage is full. Open a slot to receive the pending box.</p>' : "");
+      (save.eco.pendingBox ? '<p class="pending-box">Gift Box storage is full. ' +
+        save.eco.pendingBox + ' box' + (save.eco.pendingBox === 1 ? '' : 'es') +
+        ' pending; open a slot to receive ' + (save.eco.pendingBox === 1 ? 'it' : 'them') + '.</p>' : "");
   }
   function openGiftBox(index) {
     var box = save.eco.boxes[index];
@@ -220,20 +305,28 @@
     if (!grantOrSpend("box:" + box.id, 500, "gift_box", { boxId:box.id })) return;
     var commons = BALL_CATALOG.filter(function (skin) { return skin.rarity === "Common"; });
     var skin = commons.find(function (item) { return save.eco.owned.indexOf(item.id) < 0; });
-    var reveal;
+    var extraTitle, extraCopy, extraIcon;
     if (skin) {
       save.eco.owned.push(skin.id);
-      reveal = "+" + 500 + " BC + " + skin.name + " (" + skin.rarity + ")";
+      extraTitle = skin.name + " Ball";
+      extraCopy = "New " + skin.rarity + " skin added to your collection";
+      extraIcon = "●";
     } else {
       grantOrSpend("box-duplicate:" + box.id, 250, "duplicate_conversion", { boxId:box.id });
-      reveal = "+500 BC + +250 BC duplicate conversion";
+      extraTitle = "+250 BC duplicate conversion";
+      extraCopy = "You already own every Common ball skin";
+      extraIcon = "◯";
     }
     save.eco.boxes[index] = null;
     persist();
     placePendingBox();
     renderGiftSlots();
-    $("shop-message").textContent = "Gift box reward: " + reveal;
-    alert(reveal);
+    $("gift-reveal-extra-title").textContent = extraTitle;
+    $("gift-reveal-extra-copy").textContent = extraCopy;
+    $("gift-reveal-extra-icon").textContent = extraIcon;
+    $("gift-reveal-extra").classList.remove("hid");
+    show("boxm");
+    $("gift-reveal-close").focus();
   }
   var shopCategory = "ball";
   function shopCatalog(category) {
@@ -247,25 +340,47 @@
     var category = shopCategory,
       catalog = category === "power"
         ? [
-            { id:"torch", name:"Torchlight", rarity:"Pack", price:4000, preview:"🔥", colors:["#3f2508","#ffd23f"], quantity:3 },
-            { id:"shield", name:"Wind Shield", rarity:"Pack", price:4000, preview:"🛡", colors:["#17345a","#78aaff"], quantity:4 }
+            { id:"torch", name:"Streetlight", rarity:"Pack", price:4000, icon:"icons/street-light.png", colors:["#3f2508","#ffd23f"], quantity:3, duration:5 },
+            { id:"shield", name:"Shield", rarity:"Pack", price:4000, icon:"icons/shield.png", colors:["#17345a","#78aaff"], quantity:4, duration:3 }
           ]
         : shopCatalog(category);
+    $("shop-grid").className = "shop-grid shop-grid-" + category;
     $("shop-grid").innerHTML = catalog.map(function (item) {
       var owned = save.eco.owned.indexOf(item.id) >= 0,
         equipped = category === "ball"
           ? save.eco.equipped.ball === item.id
           : save.eco.equipped[category] === item.id,
-        state = owned ? (equipped ? "Equipped" : "Owned") : item.price + " BC";
-      var previewA = item.colors && item.colors[0] ? item.colors[0] : "#24304f";
-      var previewB = item.colors && item.colors[1] ? item.colors[1] : "#4d7cff";
-      return '<article class="shop-item" style="--preview-a:' + previewA + ';--preview-b:' + previewB + '">' +
-        '<div class="shop-item-preview">' + item.preview + '</div>' +
-        '<strong>' + item.name + '</strong>' +
-        '<span class="shop-item-meta">' + item.rarity + (item.quantity ? " · " + item.quantity + " charges" : "") + '</span>' +
-        '<button class="btn ' + (owned && category === "ball" ? "alt" : "") + '" data-category="' + category +
-        '" data-item="' + item.id + '"' + (owned && equipped ? " disabled" : "") + '>' +
-        (owned ? (equipped ? "Equipped" : "Equip") : "Buy " + state) + '</button></article>';
+        previewA = item.colors && item.colors[0] ? item.colors[0] : "#24304f",
+        previewB = item.colors && item.colors[1] ? item.colors[1] : "#4d7cff",
+        previewC = item.colors && item.colors[2] ? item.colors[2] : previewB,
+        meta = category === "power"
+          ? "Pack of " + item.quantity
+          : category === "ball" && item.id === "classic"
+            ? "Free"
+            : item.rarity,
+        detail = category === "power"
+          ? item.duration + "s each · You have " + (save.eco.power[item.id] || 0)
+          : owned
+            ? "Owned"
+            : "",
+        preview = item.icon
+          ? '<img src="' + item.icon + '" alt="">'
+          : item.preview,
+        buttonText = owned
+          ? equipped ? "Equipped" : "Equip"
+          : Number(item.price).toLocaleString("en-US") + " BC";
+      var buttonLabel = owned
+        ? item.name + (equipped ? " equipped" : " equip")
+        : "Buy " + item.name + " for " + Number(item.price).toLocaleString("en-US") + " BC";
+      return '<article class="shop-item shop-item-' + category + (owned ? " is-owned" : "") +
+        '" style="--preview-a:' + previewA + ';--preview-b:' + previewB + ';--preview-c:' + previewC + '">' +
+        '<div class="shop-item-preview" aria-hidden="true">' + preview + '</div>' +
+        '<strong class="shop-item-name">' + item.name + '</strong>' +
+        '<span class="shop-item-meta">' + meta + '</span>' +
+        (detail ? '<span class="shop-item-detail">' + detail + '</span>' : "") +
+        '<button class="btn shop-item-action" data-category="' + category +
+        '" data-item="' + item.id + '" aria-label="' + buttonLabel + '"' +
+        (owned && equipped ? " disabled" : "") + '>' + buttonText + '</button></article>';
     }).join("");
   }
   function buyOrEquip(category, id) {
@@ -277,7 +392,7 @@
       }
       save.eco.power[pack.charges] += pack.quantity;
       persist();
-      $("shop-message").textContent = pack.quantity + " " + (id === "torch" ? "Torchlight" : "Wind Shield") + " charges added.";
+      $("shop-message").textContent = pack.quantity + " " + (id === "torch" ? "Streetlight" : "Shield") + " charges added.";
       renderShop();
       return;
     }
@@ -1212,7 +1327,7 @@
     };
   }
   function show(id) {
-    ["stm", "lvm", "shopm", "psm", "stgm", "wnm", "ovm"].forEach(function (m) {
+    ["stm", "welcomem", "lvm", "shopm", "loginm", "psm", "stgm", "wnm", "boxm", "ovm"].forEach(function (m) {
       $(m).classList.toggle("hid", m !== id);
     });
   }
@@ -1304,10 +1419,31 @@
     updateDashboard();
     renderGiftSlots();
     var challenge = getDailyChallenge(),
-      dailyBest = save.daily[challenge.date];
-    $("daily").querySelector("strong").textContent = dailyBest
+      dailyBest = Number(save.daily[challenge.date]) || 0,
+      dailyCompleted = dailyBest > 0;
+    $("daily").classList.toggle("completed", dailyCompleted);
+    $("daily-completed-stamp").classList.toggle("hid", !dailyCompleted);
+    $("daily-card-status").textContent = dailyCompleted
+      ? "COMPLETED TODAY"
+      : "NEW CHALLENGE";
+    $("daily-card-title").textContent = dailyCompleted
       ? "Daily · Best " + dailyBest
-      : "Daily challenge";
+      : "Daily Challenge";
+    $("daily-card-copy").textContent = dailyCompleted
+      ? "Tap to replay and beat your best"
+      : "Complete it to earn a Gift Box";
+    $("daily").setAttribute(
+      "aria-label",
+      dailyCompleted
+        ? "Daily challenge completed. Best score " + dailyBest + ". Tap to replay."
+        : "Daily challenge. Complete it to earn a Gift Box.",
+    );
+    if (!save.playerName) {
+      $("welcome-name").value = "";
+      $("welcome-error").textContent = "";
+      show("welcomem");
+      $("welcome-name").focus();
+    }
   }
   function pause() {
     if (S === "play") {
@@ -1392,6 +1528,13 @@
     renderShop();
     show("shopm");
   };
+  $("login-trail-open").onclick = function () {
+    renderLoginTrail();
+    show("loginm");
+  };
+  $("login-trail-back").onclick = function () {
+    show("stm");
+  };
   $("shop-back").onclick = function () {
     show("stm");
   };
@@ -1414,15 +1557,47 @@
     var slot = e.target.closest("[data-box]");
     if (slot) openGiftBox(Number(slot.dataset.box));
   });
+  function closeGiftReveal() {
+    show("stm");
+    var nextBox = $("dashboard-gift-slots").querySelector("[data-box]");
+    (nextBox || $("shop")).focus();
+  }
+  $("gift-reveal-dismiss").onclick = closeGiftReveal;
+  $("gift-reveal-close").onclick = closeGiftReveal;
+  $("boxm").addEventListener("click", function (e) {
+    if (e.target === $("boxm")) closeGiftReveal();
+  });
   setInterval(function () {
     if (S === "menu") renderGiftSlots();
+    if (!$("loginm").classList.contains("hid")) updateLoginTrailCountdown();
   }, 1000);
   $("back").onclick = function () {
+    show("stm");
+  };
+  $("welcome-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = normalizePlayerName($("welcome-name").value);
+    if (!name) {
+      $("welcome-error").textContent = "Enter a name to continue.";
+      $("welcome-name").focus();
+      return;
+    }
+    save.playerName = name;
+    persist();
+    updateDashboard();
+    show("stm");
+  });
+  $("welcome-cancel").onclick = function () {
+    save.playerName = "Player";
+    persist();
+    updateDashboard();
     show("stm");
   };
   function openSettings(returnModal) {
     ac();
     settingsReturn = returnModal;
+    $("settings-player-name").value = save.playerName || "Player";
+    $("player-name-message").textContent = "";
     $("music-volume").value = save.audio.music;
     $("effects-volume").value = save.audio.effects;
     $("music-volume-value").value = save.audio.music + "%";
@@ -1442,6 +1617,27 @@
   $("settings-back").onclick = function () {
     persist();
     show(settingsReturn);
+  };
+  $("change-player-name").onclick = function () {
+    var name = normalizePlayerName($("settings-player-name").value);
+    if (!name) {
+      $("player-name-message").textContent = "Enter a name first.";
+      return;
+    }
+    if (name === save.playerName) {
+      $("player-name-message").textContent = "That is already your name.";
+      return;
+    }
+    var renameKey = "name-change:" + Date.now() + ":" + save.eco.ledger.length;
+    if (!grantOrSpend(renameKey, -500, "name_change", {})) {
+      $("player-name-message").textContent = "You need 500 BC to change your name.";
+      return;
+    }
+    save.playerName = name;
+    persist();
+    updateDashboard();
+    $("settings-player-name").value = name;
+    $("player-name-message").textContent = "Name changed for 500 BC.";
   };
   $("music-volume").addEventListener("input", function (e) {
     save.audio.music = Number(e.target.value);
@@ -1699,6 +1895,8 @@
       save.u = Math.min(MAX_LEVEL, Math.max(save.u, lvN + 1));
       var existingStars = save.s[lvN] || 0;
       save.s[lvN] = Math.max(existingStars, st);
+      if (st === 3)
+        giftBoxAwarded = earnGiftBox("level-three-stars:" + lvN);
       var levelState = save.eco.levels[lvN] || {
         firstPaid:false,
         paidTier:0,
@@ -1728,7 +1926,7 @@
     $("st").textContent = s;
     $("st").classList.toggle("hid", dailyMode);
     $("ws").classList.toggle("hid", dailyMode);
-    $("daily-gift-result").classList.toggle("hid", !dailyMode);
+    $("daily-gift-result").classList.toggle("hid", !dailyMode && !giftBoxAwarded);
     $("rp").classList.toggle("hid", dailyMode);
     $("daily-continue").classList.toggle("hid", !dailyMode);
     $("wt").textContent = dailyMode
@@ -1739,8 +1937,8 @@
       : "Today's Gift Box already claimed";
     $("daily-gift-copy").textContent = giftBoxAwarded
       ? save.eco.pendingBox
-        ? "Your box is pending storage. Its 3-hour unlock timer starts when a slot opens."
-        : "Your box is in storage. Its 3-hour unlock timer has started."
+        ? "Your box is pending storage. Its 1 hour 30 minute unlock timer starts when a slot opens."
+        : "Your box is in storage. Its 1 hour 30 minute unlock timer has started."
       : "Check your dashboard storage for today's reward.";
     $("ws").textContent = dailyMode
       ? dailyDate +
@@ -2504,8 +2702,8 @@
       x.fillText(
         (G.sh > 0 ? "Shield " + Math.ceil(G.sh) + "s  " : "") +
           (G.pj > 0 ? "Double jump " + Math.ceil(G.pj) + "s  " : "") +
-          (G.torchActive > 0 ? "Torchlight " + Math.ceil(G.torchActive) + "s  " : "") +
-          (G.shieldActive > 0 ? "Wind Shield " + Math.ceil(G.shieldActive) + "s" : ""),
+          (G.torchActive > 0 ? "Streetlight " + Math.ceil(G.torchActive) + "s  " : "") +
+          (G.shieldActive > 0 ? "Shield " + Math.ceil(G.shieldActive) + "s" : ""),
         20,
         104,
       );
@@ -2621,6 +2819,11 @@
     if (k === " " || k === "w" || k === "ArrowUp") {
       if (S === "play" && !e.repeat) B.jb = 0.12;
       e.preventDefault();
+    }
+    if (k === "Escape" && !$("boxm").classList.contains("hid")) {
+      e.preventDefault();
+      closeGiftReveal();
+      return;
     }
     if (k === "p" || k === "Escape") pause();
     if (k.indexOf("Arrow") === 0) e.preventDefault();

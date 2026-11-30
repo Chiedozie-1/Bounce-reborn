@@ -1,8 +1,8 @@
-const CACHE = "bounce-reborn-v20";
+const CACHE = "bounce-reborn-v33";
 const CORE = [
   "./",
   "index.html",
-  "styles.css?v=19",
+  "styles.css?v=25",
   "app.js",
   "update.js?v=2",
   "manifest.webmanifest",
@@ -10,6 +10,12 @@ const CORE = [
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
   "icons/apple-touch-icon.png",
+  "icons/street-light.png",
+  "icons/shield.png",
+  "icons/gift.png",
+  "icons/surprise.png",
+  "icons/completed.png",
+  "icons/trophy-star.png",
 ];
 
 self.addEventListener("install", (e) => {
