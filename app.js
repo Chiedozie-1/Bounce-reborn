@@ -1327,7 +1327,7 @@
     };
   }
   function show(id) {
-    ["stm", "welcomem", "lvm", "shopm", "loginm", "psm", "stgm", "wnm", "boxm", "ovm"].forEach(function (m) {
+    ["stm", "welcomem", "lvm", "shopm", "loginm", "psm", "stgm", "wnm", "boxm", "ovm", "installm"].forEach(function (m) {
       $(m).classList.toggle("hid", m !== id);
     });
   }
@@ -1628,16 +1628,11 @@
       $("player-name-message").textContent = "That is already your name.";
       return;
     }
-    var renameKey = "name-change:" + Date.now() + ":" + save.eco.ledger.length;
-    if (!grantOrSpend(renameKey, -500, "name_change", {})) {
-      $("player-name-message").textContent = "You need 500 BC to change your name.";
-      return;
-    }
     save.playerName = name;
     persist();
     updateDashboard();
     $("settings-player-name").value = name;
-    $("player-name-message").textContent = "Name changed for 500 BC.";
+    $("player-name-message").textContent = "Name changed for free.";
   };
   $("music-volume").addEventListener("input", function (e) {
     save.audio.music = Number(e.target.value);
@@ -2902,20 +2897,34 @@
 (function () {
   var dp = null,
     b = document.getElementById("inst");
+  function openInstallModal() {
+    var activeModal = document.querySelector(".modal:not(.hid)");
+    if (!dp || (activeModal && activeModal.id !== "stm")) return;
+    document.getElementById("installm").classList.remove("hid");
+  }
   addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
     dp = e;
     b.classList.remove("hid");
+    openInstallModal();
   });
   b.addEventListener("click", function () {
+    openInstallModal();
+  });
+  document.getElementById("install-later").addEventListener("click", function () {
+    document.getElementById("installm").classList.add("hid");
+  });
+  document.getElementById("install-confirm").addEventListener("click", function () {
     if (!dp) return;
-    dp.prompt();
-    dp.userChoice.then(function () {
-      dp = null;
-      b.classList.add("hid");
-    });
+    var promptEvent = dp;
+    dp = null;
+    document.getElementById("installm").classList.add("hid");
+    b.classList.add("hid");
+    promptEvent.prompt();
   });
   addEventListener("appinstalled", function () {
+    dp = null;
+    document.getElementById("installm").classList.add("hid");
     b.classList.add("hid");
   });
 })();

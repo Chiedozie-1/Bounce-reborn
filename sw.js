@@ -1,8 +1,8 @@
-const CACHE = "bounce-reborn-v36";
+const CACHE = "bounce-reborn-v39";
 const CORE = [
   "./",
   "index.html",
-  "styles.css?v=28",
+  "styles.css?v=31",
   "app.js",
   "update.js?v=2",
   "manifest.webmanifest",
