@@ -26,7 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=31" />
+    <link rel="stylesheet" href="styles.css?v=32" />
   </head>
   <body>
     <canvas id="c"></canvas>
@@ -39,10 +39,10 @@
       ><button class="ib" id="mb" aria-label="Mute sound">♪</button
       ><button class="ib" id="sg" aria-label="Open settings">⚙</button>
       <button class="power-button hid" id="torch-button" aria-label="Activate Streetlight">
-        <span><img src="icons\street-light.png" alt=""></span><small id="torch-count">0</small>
+        <span><img src="icons/street-light.png" alt=""></span><small id="torch-count">0</small>
       </button>
       <button class="power-button hid" id="shield-button" aria-label="Activate Shield">
-        <span><img src="icons\shield.png" alt=""></span><small id="shield-count">0</small>
+        <span><img src="icons/shield.png" alt=""></span><small id="shield-count">0</small>
       </button>
     </div>
     <div class="hid" id="js" aria-label="Movement joystick">
@@ -196,6 +196,9 @@
         <div class="shop-tabs" id="shop-tabs">
           <button class="shop-tab active" data-category="ball">Ball Skins</button>
           <button class="shop-tab" data-category="power">Power-ups</button>
+          <button class="shop-tab" data-category="trail">Trails</button>
+          <button class="shop-tab" data-category="bounce">Bounce</button>
+          <button class="shop-tab" data-category="portal">Portals</button>
         </div>
         <div class="shop-grid" id="shop-grid"></div>
         <p class="shop-message" id="shop-message" aria-live="polite"></p>
