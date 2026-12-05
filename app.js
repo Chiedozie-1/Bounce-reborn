@@ -4,6 +4,8 @@
   }
   var cv = $("c"),
     x = cv.getContext("2d"),
+    lightCv = document.createElement("canvas"),
+    lightX = lightCv.getContext("2d"),
     W,
     H,
     SC,
@@ -17,6 +19,8 @@
     cv.height = H * DPR;
     SC = H / 720;
     VW = W / SC;
+    lightCv.width = Math.max(1, Math.ceil(W * DPR * 0.5));
+    lightCv.height = Math.max(1, Math.ceil(H * DPR * 0.5));
   }
   addEventListener("resize", rsz);
   rsz();
@@ -3856,6 +3860,10 @@
     AM.forEach(function (q) {
       var px = ((((q.x - cam * q.z + (q.vx || 0) * G.t) % 1100) + 1100) % 1100) - 50,
         py = ((((q.y + G.t * q.v) % 780) + 780) % 780) - 30;
+      if (a !== "bird") {
+        var margin = q.s * (a === "firefly" ? 5 : a === "ember" || a === "spark" ? 3 : 2);
+        if (px < -margin || px > VW + margin || py < -margin || py > 720 + margin) return;
+      }
       if (a === "cloud") {
         x.fillStyle = "rgba(255,255,255,.8)";
         x.beginPath();
@@ -4221,11 +4229,19 @@
       }
       x.stroke();
     });
-    function rings() {
+    function rings(glow) {
       rg.forEach(function (q) {
         if (q.c || q.x > vis1 || q.x < vis0) return;
         var ww = Math.abs(Math.cos(G.t * 3 + q.x * 0.01)) * 11 + 2,
           by = q.y + Math.sin(G.t * 3 + q.x) * 2;
+        if (glow) {
+          x.strokeStyle = "#ffd23f";
+          x.lineWidth = 4;
+          x.beginPath();
+          x.ellipse(q.x, by, ww, 13, 0, 0, PI2);
+          x.stroke();
+          return;
+        }
         x.save();
         x.shadowColor = "#ffd23f";
         x.shadowBlur = 10;
@@ -4374,15 +4390,20 @@
       }
     }
     if (t.dark && S !== "menu" && !torch) {
-      var dg = x.createRadialGradient(B.x - cam, B.y, 40, B.x - cam, B.y, 290);
+      var lightScaleX = lightCv.width / VW,
+        lightScaleY = lightCv.height / 720;
+      lightX.setTransform(lightScaleX, 0, 0, lightScaleY, 0, 0);
+      lightX.clearRect(0, 0, VW, 720);
+      var dg = lightX.createRadialGradient(B.x - cam, B.y, 40, B.x - cam, B.y, 290);
       dg.addColorStop(0, "rgba(3,4,16,0)");
       dg.addColorStop(1, "rgba(3,4,16,.84)");
-      x.fillStyle = dg;
-      x.fillRect(0, 0, VW, 720);
+      lightX.fillStyle = dg;
+      lightX.fillRect(0, 0, VW, 720);
+      x.drawImage(lightCv, 0, 0, VW, 720);
       x.save();
       x.translate(-cam, 0);
       x.globalCompositeOperation = "lighter";
-      rings();
+      rings(true);
       x.restore();
     }
     var vg2 = x.createRadialGradient(VW / 2, 360, Math.min(VW, 720) * 0.35, VW / 2, 360, Math.hypot(VW, 720) * 0.62);
