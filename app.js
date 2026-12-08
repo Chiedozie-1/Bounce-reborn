@@ -45,8 +45,6 @@
     keys = {},
     AC = null,
     muted = false,
-    musicClock = 0,
-    musicStep = 0,
     dailyMode = false,
     dailyDate = null,
     dailySeed = null,
@@ -207,20 +205,6 @@
     { id:"cosmic", name:"Cosmic", rarity:"Legendary", price:10000, fx:"swirl", colors:["#d7e1ff","#5d6eff","#111b66"], preview:"●" },
     { id:"galaxy", name:"Galaxy", rarity:"Legendary", price:10000, fx:"sparkle", colors:["#efe0ff","#7a4dff","#0b0634"], preview:"●" }
   ];
-  var TRAIL_CATALOG = [
-    { id:"bubble", name:"Bubble Trail", rarity:"Common", price:1500, colors:["#173a66","#8fd8ff"] },
-    { id:"ember", name:"Ember Trail", rarity:"Uncommon", price:2000, colors:["#4a1608","#ff9a3c"] },
-    { id:"starlight", name:"Starlight Trail", rarity:"Rare", price:2000, colors:["#251c50","#ffd23f"] },
-    { id:"frost", name:"Frost Trail", rarity:"Rare", price:2500, colors:["#173a66","#cfeeff"] },
-    { id:"rainbow", name:"Rainbow Trail", rarity:"Epic", price:4000, colors:["#251c50","#ff6fa8"] }
-  ];
-  var BOUNCE_CATALOG = [
-    { id:"pop", name:"Pop Ripple", rarity:"Common", price:2000, colors:["#233057","#ffffff"] },
-    { id:"spark", name:"Spark Ring", rarity:"Rare", price:3000, colors:["#362060","#ff6fa8"] },
-    { id:"starburst", name:"Star Burst", rarity:"Rare", price:3500, colors:["#33280f","#ffd23f"] },
-    { id:"shockwave", name:"Shockwave", rarity:"Epic", price:4000, colors:["#143056","#96d7ff"] },
-    { id:"confetti", name:"Confetti Pop", rarity:"Legendary", price:5000, colors:["#3a1d52","#ff6fa8"] }
-  ];
   var PORTAL_CATALOG = [
     { id:"aurora", name:"Aurora Portal", rarity:"Epic", price:3000, colors:["#14335a","#78e6c2"] },
     { id:"sungate", name:"Sun Gate", rarity:"Rare", price:3500, colors:["#4a3410","#ffd23f"] },
@@ -229,10 +213,6 @@
     { id:"neon", name:"Neon Gate", rarity:"Legendary", price:8000, colors:["#101a40","#3ee6ff"] }
   ];
   function fxPreview(cat, id) {
-    if (cat === "trail")
-      return '<span class="pv pv-trail" data-fx="' + id + '"><b></b><b></b><b></b><b></b><b></b><i class="pv-ball"></i></span>';
-    if (cat === "bounce")
-      return '<span class="pv pv-bounce" data-fx="' + id + '"><u class="r1"></u><u class="r2"></u><s></s><s></s><s></s><s></s><s></s><s></s><i class="pv-ball"></i></span>';
     return '<span class="pv pv-portal" data-fx="' + id + '"><i class="pp-o"></i><i class="pp-i"></i><em></em><em></em><em></em></span>';
   }
   function updateBalances() {
@@ -367,8 +347,6 @@
   }
   var shopCategory = "ball";
   function shopCatalog(category) {
-    if (category === "trail") return TRAIL_CATALOG;
-    if (category === "bounce") return BOUNCE_CATALOG;
     if (category === "portal") return PORTAL_CATALOG;
     return BALL_CATALOG;
   }
@@ -402,7 +380,7 @@
             : "",
         preview = item.icon
           ? '<img src="' + item.icon + '" alt="">'
-          : category === "trail" || category === "bounce" || category === "portal"
+          : category === "portal"
             ? fxPreview(category, item.id)
             : item.preview,
         buttonText = owned
@@ -484,7 +462,7 @@
   }
   addEventListener("orientationchange", lockLandscape);
   var AUD = null,
-    MUS = { track: "", step: 0, next: 0 };
+    MUS = { track: "" };
   function ac() {
     if (!AC) {
       try {
@@ -516,6 +494,7 @@
       }
     }
     if (AC && AC.state === "suspended") AC.resume();
+    setupMusic();
   }
   function beep(f, d, t, v, f2, category, delay) {
     if (!AC || !AUD || muted) return;
@@ -600,143 +579,66 @@
     if (navigator.vibrate && matchMedia("(pointer:coarse)").matches)
       navigator.vibrate(pattern);
   }
-  function mnote(bus, t, f, d, type, v, f2) {
-    var o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, t);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(v, t + Math.min(0.02, d * 0.3));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + d + 0.03);
+  var MUSIC_FILES = { lobby: "audio/dashboard.mp3", game: "audio/gameplay.mp3" },
+    MUSIC_EL = {},
+    MUSIC_STOP = { lobby: 0, game: 0 };
+  function setupMusic() {
+    if (!AC || !AUD || AUD.musicReady) return;
+    AUD.musicReady = true;
+    ["lobby", "game"].forEach(function (name) {
+      var el = new Audio(MUSIC_FILES[name]);
+      el.loop = true;
+      el.preload = "auto";
+      el.setAttribute("playsinline", "");
+      try {
+        AC.createMediaElementSource(el).connect(AUD[name]);
+      } catch (e) {}
+      MUSIC_EL[name] = el;
+    });
+    // Unlock both players during this tap/key press (needed on iOS); buses are silent until music() fades them in
+    MUSIC_EL.game.play().then(
+      function () {
+        if (MUS.track !== "game") MUSIC_EL.game.pause();
+        MUSIC_EL.game.currentTime = 0;
+      },
+      function () {},
+    );
   }
-  function mkick(bus, t, v) {
-    var o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    o.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + 0.22);
-  }
-  function mnoise(bus, t, d, v, freq, type) {
-    var s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = AUD.noise;
-    f.type = type || "highpass";
-    f.frequency.value = freq;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    s.connect(f);
-    f.connect(g);
-    g.connect(bus);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + d + 0.02);
-  }
-  function mf(m) {
-    return 440 * Math.pow(2, (m - 69) / 12);
-  }
-  var LOBBY_PROG = [
-      [48, [0, 4, 7, 11]],
-      [45, [0, 3, 7, 10]],
-      [41, [0, 4, 7, 11]],
-      [43, [0, 4, 7, 9]],
-    ],
-    GAME_PROGS = [
-      [[57, 3], [53, 4], [60, 4], [55, 4]],
-      [[50, 3], [58, 4], [53, 4], [60, 4]],
-      [[52, 3], [48, 4], [55, 4], [50, 4]],
-      [[48, 3], [56, 4], [51, 4], [58, 4]],
-    ];
-  function lobbyStep(step, t, sd) {
-    var bar = Math.floor(step / 8) % 4,
-      i = step % 8,
-      ch = LOBBY_PROG[bar],
-      root = ch[0],
-      tones = ch[1],
-      bus = AUD.lobby;
-    if (i === 0) {
-      tones.forEach(function (iv) {
-        mnote(bus, t, mf(root + 12 + iv), sd * 8.2, "triangle", 0.055);
-      });
-      mnote(bus, t, mf(root - 12), sd * 4, "sine", 0.2);
-    }
-    if (i === 4) mnote(bus, t, mf(root - 12), sd * 3, "sine", 0.14);
-    var arp = [0, 1, 2, 3, 2, 1, 2, 1][i];
-    mnote(bus, t, mf(root + 24 + tones[arp % tones.length]), sd * 1.6, "sine", 0.075);
-    mnote(bus, t, mf(root + 36 + tones[arp % tones.length]), sd * 1.0, "triangle", 0.025);
-    if (step % 2 === 1) mnoise(bus, t, 0.05, 0.03, 7000);
-    if (Math.floor(step / 8) % 2 === 1 && (i === 2 || i === 5 || i === 7)) {
-      var m = [0, 2, 4, 7][(step + i) % 4];
-      mnote(bus, t, mf(root + 36 + [0, 4, 7, 11][m % 4] + (i === 7 ? 5 : 0)), sd * 2.4, "sine", 0.06);
-    }
-  }
-  function gameStep(step, t, sd) {
-    var prog = GAME_PROGS[(lvN - 1) % 4],
-      bar = Math.floor(step / 16) % 4,
-      i = step % 16,
-      ch = prog[bar],
-      root = ch[0],
-      third = ch[1],
-      tri = [0, third, 7],
-      bus = AUD.game,
-      barIdx = Math.floor(step / 16);
-    if (i % 4 === 0) mkick(bus, t, 0.62);
-    if (i === 10 && bar % 2 === 1) mkick(bus, t, 0.4);
-    if (i === 4 || i === 12) {
-      mnoise(bus, t, 0.13, 0.3, 1900, "bandpass");
-      mnote(bus, t, 190, 0.08, "triangle", 0.14, 120);
-    }
-    if (i % 2 === 1) mnoise(bus, t, 0.04, 0.07, 8000);
-    if (i === 14) mnoise(bus, t, 0.12, 0.06, 7000);
-    if ([1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0][i]) {
-      mnote(bus, t, mf(root - 12), sd * 2.2, "square", 0.17);
-      mnote(bus, t, mf(root - 24), sd * 2.4, "sine", 0.26);
-    }
-    var pat = [0, 1, 2, 1, 0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1][i],
-      ar = root + 12 * (i >= 8 ? 3 : 2) + tri[pat];
-    mnote(bus, t, mf(ar), sd * 1.7, "square", 0.085);
-    mnote(bus, t, mf(ar + 12), sd * 1.1, "triangle", 0.04);
-    if (barIdx % 4 >= 2 && i % 2 === 0) {
-      var deg = [0, 2, 1, 2, 3, 2, 1, 0][(i / 2) % 8 | 0],
-        lead = root + 36 + [0, third, 7, 12][deg % 4];
-      mnote(bus, t, mf(lead), sd * 3.4, "sawtooth", 0.06);
-    }
+  function pauseMusic() {
+    ["lobby", "game"].forEach(function (name) {
+      if (MUSIC_EL[name] && !MUSIC_EL[name].paused) MUSIC_EL[name].pause();
+      MUSIC_STOP[name] = 0;
+    });
+    MUS.track = "";
   }
   function music(dt) {
-    if (!AC || !AUD) return;
+    if (!AC || !AUD || !AUD.musicReady) return;
     var want = muted ? "" : S === "menu" ? "lobby" : S === "play" ? "game" : "",
       vol = Math.max(0, Math.min(1, save.audio.music / 100)),
-      t = AC.currentTime;
-    AUD.lobby.gain.setTargetAtTime(want === "lobby" ? vol * 0.5 : 0, t, 0.3);
-    AUD.game.gain.setTargetAtTime(want === "game" ? vol * 1.15 : 0, t, 0.12);
-    if (!want || vol <= 0) {
-      MUS.track = "";
-      return;
-    }
-    if (MUS.track !== want) {
-      MUS.track = want;
-      MUS.step = 0;
-      MUS.next = t + 0.1;
-    }
-    var bpm = want === "game" ? 124 + Math.min(29, lvN - 1) : 88,
-      sd = want === "game" ? 60 / bpm / 4 : 60 / bpm / 2;
-    if (MUS.next < t - 0.5) MUS.next = t + 0.05;
-    while (MUS.next < t + 0.25) {
-      if (want === "game") gameStep(MUS.step, MUS.next, sd);
-      else lobbyStep(MUS.step, MUS.next, sd);
-      MUS.next += sd;
-      MUS.step++;
-    }
+      t = AC.currentTime,
+      now = performance.now();
+    if (vol <= 0) want = "";
+    AUD.lobby.gain.setTargetAtTime(want === "lobby" ? vol : 0, t, 0.3);
+    AUD.game.gain.setTargetAtTime(want === "game" ? vol : 0, t, 0.12);
+    MUS.track = want;
+    ["lobby", "game"].forEach(function (name) {
+      var el = MUSIC_EL[name];
+      if (!el) return;
+      if (name === want) {
+        MUSIC_STOP[name] = 0;
+        if (el.paused) {
+          var pr = el.play();
+          if (pr && pr.catch) pr.catch(function () {});
+        }
+      } else if (!el.paused) {
+        // let the fade-out finish, then pause (position is kept for pause/resume)
+        if (!MUSIC_STOP[name]) MUSIC_STOP[name] = now + 900;
+        else if (now > MUSIC_STOP[name]) {
+          el.pause();
+          MUSIC_STOP[name] = 0;
+        }
+      }
+    });
   }
   document.addEventListener(
     "click",
@@ -1627,8 +1529,7 @@
     B = newBall(100, 480);
     P = [];
     cam = 0;
-    musicClock = 0;
-    musicStep = 0;
+    if (MUSIC_EL.game) MUSIC_EL.game.currentTime = 0;
     S = "play";
     sfx("go");
     show(null);
@@ -4657,6 +4558,7 @@
   );
   document.addEventListener("visibilitychange", function () {
     if (document.hidden && S === "play") pause();
+    if (document.hidden) pauseMusic();
   });
 })();
 
