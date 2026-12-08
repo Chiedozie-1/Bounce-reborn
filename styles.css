@@ -1621,6 +1621,18 @@ button.mode-card:hover {
   font: inherit;
   cursor: pointer;
 }
+.power-button > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.power-button img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
 .power-button small {
   position: absolute;
   right: -5px;
