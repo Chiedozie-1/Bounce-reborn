@@ -72,11 +72,11 @@
             <div><strong>Bounce Reborn</strong><small>SOLO ADVENTURE</small></div>
           </div>
           <div class="player-header">
-            <div class="player-card">
-              <span class="player-avatar" aria-hidden="true">●</span>
+            <button class="player-card" id="player-card-open" type="button" aria-label="Open Trophy Room">
+              <span class="player-avatar" id="dashboard-avatar" aria-hidden="true">●</span>
               <span><strong id="dashboard-player-name">Player</strong><small id="dashboard-level">Level 1</small></span>
               <span class="player-progress"><i id="dashboard-progress"></i></span>
-            </div>
+            </button>
             <button class="lobby-icon login-trail-open" id="login-trail-open" type="button" aria-label="Open login trail">
               Login Trail
             </button>
@@ -196,8 +196,6 @@
         <div class="shop-tabs" id="shop-tabs">
           <button class="shop-tab active" data-category="ball">Ball Skins</button>
           <button class="shop-tab" data-category="power">Power-ups</button>
-          <button class="shop-tab" data-category="trail">Trails</button>
-          <button class="shop-tab" data-category="bounce">Bounce</button>
           <button class="shop-tab" data-category="portal">Portals</button>
         </div>
         <div class="shop-grid" id="shop-grid"></div>
@@ -212,11 +210,29 @@
         <div class="login-trail-viewport">
           <div class="login-trail-map" id="login-trail-map" role="list" aria-label="Seven-day login rewards"></div>
         </div>
+        <p class="login-trail-result" id="login-trail-result" aria-live="polite"></p>
         <p class="login-next-reward" id="login-next-reward"></p>
         <div class="row login-trail-actions">
-          <button class="btn login-trail-claimed" id="login-trail-claim" type="button" disabled>Claimed today ✓</button>
+          <button class="btn" id="login-trail-claim" type="button">Claim reward</button>
           <button class="btn alt" id="login-trail-back" type="button">Back</button>
         </div>
+      </section>
+    </div>
+    <div class="modal hid" id="trophym">
+      <section class="panel tr-panel" role="dialog" aria-modal="true" aria-labelledby="tr-name">
+        <div class="tr-head">
+          <span class="player-avatar" id="tr-avatar" aria-hidden="true">●</span>
+          <span class="tr-who"><strong id="tr-name">Player</strong><small id="tr-rank">Rookie Roller</small></span>
+          <span class="tr-sum" id="tr-sum"></span>
+          <button class="btn alt tr-close" id="tr-back" type="button">Back</button>
+        </div>
+        <div class="tr-tabs" id="tr-tabs" role="tablist" aria-label="Trophy Room sections">
+          <button class="tr-tab active" type="button" role="tab" data-tab="journey" aria-selected="true">Journey</button>
+          <button class="tr-tab" type="button" role="tab" data-tab="trophies" aria-selected="false">Trophies</button>
+          <button class="tr-tab" type="button" role="tab" data-tab="stats" aria-selected="false">Stats</button>
+        </div>
+        <p class="tr-message" id="tr-message" aria-live="polite"></p>
+        <div class="tr-body" id="tr-body"></div>
       </section>
     </div>
     <div class="modal hid" id="psm">

@@ -45,8 +45,6 @@
     keys = {},
     AC = null,
     muted = false,
-    musicClock = 0,
-    musicStep = 0,
     dailyMode = false,
     dailyDate = null,
     dailySeed = null,
@@ -122,6 +120,17 @@
       ? Math.max(0, Math.floor(pendingBoxCount))
       : 0;
     save.eco.dailyRewards = save.eco.dailyRewards || {};
+    save.eco.journey = save.eco.journey || {};
+    save.eco.trophies = save.eco.trophies || {};
+    save.stats = save.stats || {};
+    if (!Number.isFinite(Number(save.stats.spent)))
+      save.stats.spent = save.eco.ledger.reduce(function (t, e) {
+        return e && e.amount < 0 ? t - e.amount : t;
+      }, 0);
+    ["rings", "kills", "deaths", "wins", "playMs", "bestStreak", "boxes", "flawless", "spent"].forEach(function (k) {
+      save.stats[k] = Math.max(0, Number(save.stats[k]) || 0);
+    });
+    save.stats.bestStreak = Math.max(save.stats.bestStreak, save.eco.loginStreak);
     save.u = save.u || 1;
   }
   normalizeEconomy();
@@ -133,6 +142,7 @@
     amount = Math.trunc(Number(amount) || 0);
     if (amount < 0 && save.eco.balance + amount < 0) return false;
     save.eco.balance = Math.max(0, save.eco.balance + amount);
+    if (amount < 0) save.stats.spent += -amount;
     save.eco.ledger.push({
       key: ledgerKey,
       amount: amount,
@@ -153,14 +163,20 @@
     { bc:200, label:"+200 BC", icon:"coin" },
     { bc:300, label:"+300 BC + Box", giftBox:true, icon:"icons/gift.png" },
   ];
+  function loginClaimable() {
+    return save.eco.loginDate !== utcDate();
+  }
+  function nextLoginDay() {
+    var yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    return save.eco.loginDate === yesterday && save.eco.loginStreak < 7
+      ? save.eco.loginStreak + 1
+      : 1;
+  }
+  // Claims today's login reward. Returns { day, reward } or null if already claimed.
   function awardLogin() {
     var date = utcDate();
-    if (save.eco.loginDate === date) return 0;
-    var yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10),
-      previousStreak = save.eco.loginStreak,
-      day = save.eco.loginDate === yesterday && previousStreak < 7
-        ? previousStreak + 1
-        : 1,
+    if (save.eco.loginDate === date) return null;
+    var day = nextLoginDay(),
       reward = LOGIN_TRAIL_REWARDS[day - 1],
       ledgerKey = "bc:login:" + date,
       alreadyAwarded = save.eco.ledger.some(function (entry) {
@@ -178,11 +194,12 @@
     }
     save.eco.loginDate = date;
     save.eco.loginStreak = day;
+    save.stats.bestStreak = Math.max(save.stats.bestStreak, day);
     if (!alreadyAwarded && reward.power) save.eco.power[reward.power]++;
     if (!alreadyAwarded && reward.giftBox) earnGiftBox("login-trail:" + date);
     persist();
     updateBalances();
-    return alreadyAwarded ? 0 : reward.bc;
+    return { day:day, reward:reward };
   }
   function claimAchievement(id, title, reward) {
     var catalogReward = Math.max(400, Math.min(1000, Math.trunc(Number(reward) || 400)));
@@ -248,6 +265,15 @@
     $("dashboard-world").textContent = TH[world - 1].n;
     $("dashboard-progress").style.width =
       Math.round(((world - 1) / (MAX_LEVEL - 1)) * 100) + "%";
+    ensureRankSeen();
+    var rank = RANKS[rankIndex(worldsCleared())];
+    paintRank($("dashboard-avatar"), rank);
+    $("player-card-open").setAttribute("aria-label", "Open Trophy Room. Rank: " + rank.name + ", " + rank.tier);
+    updateAlerts();
+  }
+  function updateAlerts() {
+    if ($("login-trail-open")) $("login-trail-open").classList.toggle("has-alert", loginClaimable());
+    if ($("player-card-open")) $("player-card-open").classList.toggle("has-alert", trophyAlertCount() > 0);
   }
   function formatTime(ms) {
     ms = Math.max(0, ms);
@@ -288,34 +314,343 @@
     return true;
   }
   function renderLoginTrail() {
-    var streak = Math.max(0, Math.min(7, save.eco.loginStreak));
+    var claimedToday = !loginClaimable(),
+      currentDay = claimedToday ? save.eco.loginStreak : nextLoginDay();
     var path = '<svg class="login-trail-path" viewBox="0 0 700 270" preserveAspectRatio="none" aria-hidden="true">' +
       '<polyline points="50,192 150,68 250,192 350,68 450,192 550,68 650,192"></polyline></svg>';
     $("login-trail-map").innerHTML = path + LOGIN_TRAIL_REWARDS.map(function (reward, index) {
       var day = index + 1,
-        claimed = day <= streak,
-        current = day === streak,
+        claimed = claimedToday ? day <= currentDay : day < currentDay,
+        current = day === currentDay,
+        ready = current && !claimedToday,
         icon = reward.icon === "coin"
           ? '<span class="bc-coin login-trail-coin" aria-hidden="true">BC</span>'
           : '<img src="' + reward.icon + '" alt="">';
       return '<div class="login-trail-node' + (claimed ? " claimed" : "") +
-        (current ? " current" : "") + '" data-day="' + day + '" role="listitem" aria-label="Day ' +
-        day + ', ' + reward.label + (claimed ? ', completed' : ', upcoming') + '">' +
+        (current ? " current" : "") + (ready ? " ready" : "") + '" data-day="' + day + '" role="listitem" aria-label="Day ' +
+        day + ', ' + reward.label + (claimed ? ', completed' : ready ? ', ready to claim' : ', upcoming') + '">' +
         '<span class="login-trail-day">Day ' + day + '</span>' +
         '<span class="login-trail-token">' + icon +
         (claimed ? '<span class="login-trail-check" aria-hidden="true">✓</span>' : "") +
         '</span><span class="login-trail-reward">' + reward.label + '</span></div>';
     }).join("");
-    $("login-trail-claim").textContent =
-      save.eco.loginDate === utcDate() ? "Claimed today ✓" : "Login reward collected";
-    $("login-trail-claim").disabled = true;
+    var claimBtn = $("login-trail-claim");
+    claimBtn.textContent = claimedToday
+      ? "Claimed today ✓"
+      : "Claim Day " + currentDay + " reward";
+    claimBtn.disabled = claimedToday;
+    claimBtn.classList.toggle("login-trail-claimed", claimedToday);
     updateLoginTrailCountdown();
+  }
+  var loginPromptShown = false;
+  function maybeOpenLoginTrail() {
+    if (loginPromptShown || !save.playerName || !loginClaimable()) return;
+    loginPromptShown = true;
+    $("login-trail-result").textContent = "";
+    renderLoginTrail();
+    show("loginm");
+    $("login-trail-claim").focus();
   }
   function updateLoginTrailCountdown() {
     var now = new Date(),
       nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-    $("login-next-reward").textContent =
-      "Next reward in " + formatTime(nextDay - Date.now());
+    $("login-next-reward").textContent = loginClaimable()
+      ? "Today's reward is ready!"
+      : "Next reward in " + formatTime(nextDay - Date.now());
+  }
+
+  /* ---------- Trophy Room: Journey, Trophies, Stats ---------- */
+  var JOURNEY = [
+    { at:1, bc:100, label:"+100 BC", icon:"coin" },
+    { at:3, power:"shield", qty:1, label:"Shield ×1", icon:"icons/shield.png" },
+    { at:5, bc:250, giftBox:true, label:"+250 BC + Gift Box", icon:"icons/gift.png" },
+    { at:8, power:"torch", qty:2, label:"Streetlight ×2", icon:"icons/street-light.png" },
+    { at:10, bc:400, label:"+400 BC", icon:"coin" },
+    { at:13, power:"shield", qty:2, label:"Shield ×2", icon:"icons/shield.png" },
+    { at:16, bc:500, giftBox:true, label:"+500 BC + Gift Box", icon:"icons/gift.png" },
+    { at:20, item:"ember", label:"Ember Trail" },
+    { at:25, item:"gold", label:"Gold Rush Ball" },
+    { at:30, item:"galaxy", label:"Galaxy Ball" }
+  ];
+  var RANKS = [
+    { at:0, key:"copper", tier:"Copper", name:"Rookie Roller", c:["#ffcfb0", "#d9733e", "#8a3a14"] },
+    { at:3, key:"bronze", tier:"Bronze", name:"Veteran I Roller", c:["#ead0a0", "#b07a35", "#5e3b10"] },
+    { at:8, key:"silver", tier:"Silver", name:"Veteran II Roller", c:["#ffffff", "#c3ccd6", "#6b7686"] },
+    { at:14, key:"gold", tier:"Gold", name:"Master I Roller", c:["#fff3b0", "#ffc933", "#a06a00"] },
+    { at:20, key:"platinum", tier:"Platinum", name:"Master II Roller", c:["#f0ffff", "#8fd3e6", "#3a7f96"] },
+    { at:26, key:"emerald", tier:"Emerald", name:"Master III Roller", c:["#c9ffe0", "#2fcf7a", "#0b6b3a"] },
+    { at:30, key:"diamond", tier:"Diamond", name:"Grandmaster Roller", c:["#f4feff", "#6fdcff", "#3a6bff"] }
+  ];
+  function worldsCleared() {
+    return Object.keys(save.s).filter(function (k) {
+      return Number(k) >= 1 && Number(k) <= MAX_LEVEL && Number(save.s[k]) > 0;
+    }).length;
+  }
+  function totalStars() {
+    return Object.keys(save.s).reduce(function (t, k) {
+      return t + Math.min(3, Number(save.s[k]) || 0);
+    }, 0);
+  }
+  function perfectWorlds() {
+    return Object.keys(save.s).filter(function (k) { return Number(save.s[k]) >= 3; }).length;
+  }
+  function dailiesDone() {
+    return Object.keys(save.daily).filter(function (d) { return Number(save.daily[d]) > 0; }).length;
+  }
+  function rankIndex(worlds) {
+    var idx = 0;
+    RANKS.forEach(function (r, i) { if (worlds >= r.at) idx = i; });
+    return idx;
+  }
+  function ensureRankSeen() {
+    if (!Number.isFinite(Number(save.rankSeen))) save.rankSeen = rankIndex(worldsCleared());
+  }
+  function paintRank(el, rank) {
+    if (!el) return;
+    el.style.setProperty("--ra", rank.c[0]);
+    el.style.setProperty("--rb", rank.c[1]);
+    el.style.setProperty("--rc", rank.c[2]);
+    el.setAttribute("data-rank", rank.key);
+  }
+  var TROPHIES = [
+    { id:"first-clear", name:"First Bounce", desc:"Clear your first world", goal:1, bc:50, val:worldsCleared },
+    { id:"clear-5", name:"Getting the Hang of It", desc:"Clear 5 worlds", goal:5, bc:80, val:worldsCleared },
+    { id:"clear-10", name:"Double Digits", desc:"Clear 10 worlds", goal:10, bc:150, val:worldsCleared },
+    { id:"clear-15", name:"Halfway There", desc:"Clear 15 worlds", goal:15, bc:300, val:worldsCleared },
+    { id:"clear-20", name:"Seasoned Roller", desc:"Clear 20 worlds", goal:20, bc:250, val:worldsCleared },
+    { id:"clear-25", name:"Almost There", desc:"Clear 25 worlds", goal:25, bc:350, val:worldsCleared },
+    { id:"clear-30", name:"World Champion", desc:"Clear all 30 worlds", goal:30, bc:500, val:worldsCleared },
+    { id:"stars-10", name:"Star Collector", desc:"Earn 10 stars", goal:10, bc:100, val:totalStars },
+    { id:"stars-45", name:"Star Hoarder", desc:"Earn 45 stars", goal:45, bc:250, val:totalStars },
+    { id:"stars-70", name:"Constellation", desc:"Earn 70 stars", goal:70, bc:300, val:totalStars },
+    { id:"stars-90", name:"Every Star", desc:"Earn all 90 stars", goal:90, bc:450, val:totalStars },
+    { id:"perfect-1", name:"Triple Star", desc:"Get 3 stars on a world", goal:1, bc:60, val:perfectWorlds },
+    { id:"perfect-5", name:"Perfectionist", desc:"Get 3 stars on 5 worlds", goal:5, bc:250, val:perfectWorlds },
+    { id:"perfect-15", name:"Gold Standard", desc:"Get 3 stars on 15 worlds", goal:15, bc:250, val:perfectWorlds },
+    { id:"perfect-30", name:"Three-Star Legend", desc:"Get 3 stars on all 30 worlds", goal:30, bc:450, val:perfectWorlds },
+    { id:"rings-100", name:"Ring Collector", desc:"Collect 100 rings", goal:100, bc:100, val:function () { return save.stats.rings; } },
+    { id:"rings-500", name:"Ring Fan", desc:"Collect 500 rings", goal:500, bc:150, val:function () { return save.stats.rings; } },
+    { id:"rings-1000", name:"Ring Master", desc:"Collect 1,000 rings", goal:1000, bc:300, val:function () { return save.stats.rings; } },
+    { id:"rings-2500", name:"Ring Tycoon", desc:"Collect 2,500 rings", goal:2500, bc:300, val:function () { return save.stats.rings; } },
+    { id:"stomp-10", name:"Squash!", desc:"Stomp 10 enemies", goal:10, bc:60, val:function () { return save.stats.kills; } },
+    { id:"stomp-50", name:"Enemy Stomper", desc:"Stomp 50 enemies", goal:50, bc:150, val:function () { return save.stats.kills; } },
+    { id:"stomp-200", name:"Enemy Crusher", desc:"Stomp 200 enemies", goal:200, bc:250, val:function () { return save.stats.kills; } },
+    { id:"stomp-500", name:"Unstoppable", desc:"Stomp 500 enemies", goal:500, bc:400, val:function () { return save.stats.kills; } },
+    { id:"bounce-back", name:"Bounce Back", desc:"Fall 25 times and keep going", goal:25, bc:50, val:function () { return save.stats.deaths; } },
+    { id:"never-give-up", name:"Never Give Up", desc:"Fall 100 times and keep going", goal:100, bc:100, val:function () { return save.stats.deaths; } },
+    { id:"flawless-1", name:"Clean Run", desc:"Clear a world without falling", goal:1, bc:80, val:function () { return save.stats.flawless; } },
+    { id:"flawless-10", name:"Untouchable", desc:"Clear 10 worlds without falling", goal:10, bc:300, val:function () { return save.stats.flawless; } },
+    { id:"time-60", name:"Dedicated", desc:"Play for 60 minutes", goal:60, bc:200,unit:"min", val:function () { return Math.floor(save.stats.playMs / 60000); } },
+    { id:"time-180", name:"Committed", desc:"Play for 3 hours", goal:180, bc:300,unit:"min", val:function () { return Math.floor(save.stats.playMs / 60000); } },
+    { id:"time-600", name:"Bounce Addict", desc:"Play for 10 hours", goal:600, bc:500,unit:"min", val:function () { return Math.floor(save.stats.playMs / 60000); } },
+    { id:"daily-1", name:"Daily Starter", desc:"Finish a daily challenge", goal:1, bc:60, val:dailiesDone },
+    { id:"daily-3", name:"Daily Devotee", desc:"Finish 3 daily challenges", goal:3, bc:150, val:dailiesDone },
+    { id:"daily-7", name:"Daily Regular", desc:"Finish 7 daily challenges", goal:7, bc:250, val:dailiesDone },
+    { id:"daily-30", name:"Daily Legend", desc:"Finish 30 daily challenges", goal:30, bc:500, val:dailiesDone },
+    { id:"streak-3", name:"On a Roll", desc:"Reach Day 3 on the Login Trail", goal:3, bc:80, val:function () { return save.stats.bestStreak; } },
+    { id:"streak-7", name:"Streak Keeper", desc:"Reach Day 7 on the Login Trail", goal:7, bc:200, val:function () { return save.stats.bestStreak; } },
+    { id:"shopper", name:"Shopper", desc:"Own 1 shop item", goal:1, bc:60, val:shopItems },
+    { id:"collector", name:"Collector", desc:"Own 5 shop items", goal:5, bc:150, val:shopItems },
+    { id:"collector-10", name:"Style Collector", desc:"Own 10 shop items", goal:10, bc:300, val:shopItems },
+    { id:"box-1", name:"Surprise!", desc:"Open your first Gift Box", goal:1, bc:60, val:function () { return save.stats.boxes; } },
+    { id:"box-10", name:"Box Opener", desc:"Open 10 Gift Boxes", goal:10, bc:250, val:function () { return save.stats.boxes; } },
+    { id:"spent-2500", name:"Big Spender", desc:"Spend 2,500 BC", goal:2500, bc:100, val:function () { return save.stats.spent; } },
+    { id:"rank-bronze", name:"Rank Up: Bronze", desc:"Reach Bronze rank", goal:RANKS[1].at, bc:50, val:worldsCleared },
+    { id:"rank-silver", name:"Rank Up: Silver", desc:"Reach Silver rank", goal:RANKS[2].at, bc:80, val:worldsCleared },
+    { id:"rank-gold", name:"Rank Up: Gold", desc:"Reach Gold rank", goal:RANKS[3].at, bc:120, val:worldsCleared },
+    { id:"rank-platinum", name:"Rank Up: Platinum", desc:"Reach Platinum rank", goal:RANKS[4].at, bc:200, val:worldsCleared },
+    { id:"rank-emerald", name:"Rank Up: Emerald", desc:"Reach Emerald rank", goal:RANKS[5].at, bc:300, val:worldsCleared },
+    { id:"rank-diamond", name:"Rank Up: Diamond", desc:"Reach Diamond rank", goal:RANKS[6].at, bc:450, val:worldsCleared },
+    { id:"journey-all", name:"Journey Complete", desc:"Claim every Journey gift", goal:10, bc:300, val:function () { return Object.keys(save.eco.journey).length; } },
+    { id:"hunter-25", name:"Trophy Hunter", desc:"Claim 25 trophies", goal:25, bc:250, val:function () { return Object.keys(save.eco.trophies).length; } }
+  ];
+  function shopItems() {
+    return Math.max(0, save.eco.owned.length - 1);
+  }
+  function findCatalogItem(id) {
+    var lists = [BALL_CATALOG, TRAIL_CATALOG], i, hit;
+    for (i = 0; i < lists.length; i++) {
+      hit = lists[i].find(function (it) { return it.id === id; });
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function trophyAlertCount() {
+    var w = worldsCleared(), n = 0;
+    JOURNEY.forEach(function (r) { if (!save.eco.journey[r.at] && w >= r.at) n++; });
+    TROPHIES.forEach(function (t) { if (!save.eco.trophies[t.id] && t.val() >= t.goal) n++; });
+    if (Number.isFinite(Number(save.rankSeen)) && rankIndex(w) > save.rankSeen) n++;
+    return n;
+  }
+  function rewardIcon(r) {
+    if (r.item) {
+      var it = findCatalogItem(r.item) || { colors:["#fff", "#999", "#333"] };
+      return '<span class="tr-orb" style="--oa:' + it.colors[0] + ';--ob:' + it.colors[1] + ';--oc:' + (it.colors[2] || it.colors[1]) + '"></span>';
+    }
+    if (r.icon === "coin") return '<span class="bc-coin" aria-hidden="true">BC</span>';
+    return '<img src="' + r.icon + '" alt="">';
+  }
+  function claimJourney(at) {
+    var r = JOURNEY.find(function (x) { return x.at === at; });
+    if (!r || save.eco.journey[at] || worldsCleared() < at) return null;
+    save.eco.journey[at] = Date.now();
+    var key = "journey:" + at, note = r.label + " added";
+    if (r.bc) grantOrSpend(key + ":bc", r.bc, "journey", { at:at });
+    if (r.power) save.eco.power[r.power] += r.qty || 1;
+    if (r.giftBox) earnGiftBox(key);
+    if (r.item) {
+      var it = findCatalogItem(r.item);
+      if (save.eco.owned.indexOf(r.item) < 0) {
+        save.eco.owned.push(r.item);
+        note = r.label + " unlocked: find it in the Shop";
+      } else {
+        var back = Math.round((it ? it.price : 1000) / 2);
+        grantOrSpend(key + ":dup", back, "journey", { at:at, duplicate:r.item });
+        note = "You already own " + r.label + ", so you got +" + back + " BC instead";
+      }
+    }
+    persist();
+    updateBalances();
+    return note;
+  }
+  function claimTrophy(id) {
+    var t = TROPHIES.find(function (x) { return x.id === id; });
+    if (!t || save.eco.trophies[id] || t.val() < t.goal) return null;
+    save.eco.trophies[id] = Date.now();
+    grantOrSpend("trophy:" + id, t.bc, "trophy", { id:id });
+    persist();
+    return t.name + ": +" + t.bc + " BC";
+  }
+  function claimAllTrophies() {
+    var count = 0, bc = 0, again = true;
+    while (again) {
+      again = false;
+      TROPHIES.forEach(function (t) {
+        if (!save.eco.trophies[t.id] && t.val() >= t.goal && claimTrophy(t.id)) {
+          count++;
+          bc += t.bc;
+          again = true;
+        }
+      });
+    }
+    return count ? count + " trophies: +" + bc + " BC" : null;
+  }
+  function claimAllJourney() {
+    var w = worldsCleared(), count = 0;
+    JOURNEY.forEach(function (r) {
+      if (!save.eco.journey[r.at] && w >= r.at && claimJourney(r.at)) count++;
+    });
+    return count ? count + " Journey gifts collected" : null;
+  }
+  var trTab = "journey";
+  function fmtDuration(ms) {
+    var m = Math.floor(ms / 60000), h = Math.floor(m / 60);
+    return h > 0 ? h + "h " + (m % 60) + "m" : m + "m";
+  }
+  function renderTrophyRoom(scrollToNext) {
+    var worlds = worldsCleared(), stars = totalStars(), html = "";
+    $("tr-name").textContent = save.playerName || "Player";
+    var ri = rankIndex(worlds), rank = RANKS[ri], nextRank = RANKS[ri + 1];
+    paintRank($("tr-avatar"), rank);
+    paintRank($("tr-rank"), rank);
+    $("tr-rank").textContent = rank.tier + " · " + rank.name;
+    $("tr-sum").textContent = worlds + " / " + MAX_LEVEL + " worlds · " + stars + " / " + MAX_LEVEL * 3 + " ★\n" +
+      (nextRank
+        ? "Next rank: " + nextRank.tier + " · " + (nextRank.at - worlds) + " more world" + (nextRank.at - worlds === 1 ? "" : "s")
+        : "Top rank reached!");
+    document.querySelectorAll(".tr-tab").forEach(function (b) {
+      var on = b.dataset.tab === trTab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (trTab === "journey") {
+      var jReady = JOURNEY.filter(function (r) { return !save.eco.journey[r.at] && worlds >= r.at; }).length;
+      html = (jReady > 1 ? '<button class="btn tr-all" type="button" data-claimall="journey">Claim all (' + jReady + ')</button>' : "") +
+        '<div class="tr-trail">' + JOURNEY.map(function (r) {
+        var got = !!save.eco.journey[r.at],
+          ready = !got && worlds >= r.at,
+          state = got ? "claimed" : ready ? "ready" : "locked",
+          left = r.at - worlds,
+          action = got
+            ? '<span class="tr-done">Claimed ✓</span>'
+            : ready
+              ? '<button class="btn tr-claim" type="button" data-journey="' + r.at + '">Claim</button>'
+              : '<span class="tr-togo">' + left + ' more world' + (left === 1 ? "" : "s") + '</span>';
+        return '<div class="tr-step is-' + state + '" data-state="' + state + '">' +
+          '<span class="tr-node">' + rewardIcon(r) + '</span>' +
+          '<span class="tr-info"><strong>Clear ' + r.at + ' world' + (r.at === 1 ? "" : "s") + '</strong><small>' + r.label + '</small></span>' +
+          action + '</div>';
+      }).join("") + '</div>';
+    } else if (trTab === "trophies") {
+      var list = TROPHIES.map(function (t) {
+        var v = t.val(), got = !!save.eco.trophies[t.id], ready = !got && v >= t.goal;
+        return { t:t, v:v, got:got, ready:ready, pct:Math.min(1, v / t.goal) };
+      }).sort(function (a, b) {
+        var ra = a.got ? 2 : a.ready ? 0 : 1, rb = b.got ? 2 : b.ready ? 0 : 1;
+        return ra - rb || b.pct - a.pct;
+      });
+      var tReady = list.filter(function (x) { return x.ready; }).length,
+        tDone = list.filter(function (x) { return x.got; }).length;
+      html = '<div class="tr-toolbar"><span class="tr-count">' + tDone + ' / ' + TROPHIES.length + ' trophies claimed</span>' +
+        (tReady > 1 ? '<button class="btn tr-all" type="button" data-claimall="trophies">Claim all (' + tReady + ')</button>' : "") + '</div>' +
+        '<div class="tr-grid">' + list.map(function (x) {
+        var t = x.t, shown = Math.min(x.v, t.goal),
+          unit = t.unit ? " " + t.unit : "",
+          action = x.got
+            ? '<span class="tr-done">Claimed ✓</span>'
+            : x.ready
+              ? '<button class="btn tr-claim" type="button" data-trophy="' + t.id + '">Claim</button>'
+              : "";
+        return '<div class="tr-card' + (x.got ? " is-claimed" : x.ready ? " is-ready" : "") + '">' +
+          '<span class="tr-badge"><img src="icons/trophy-star.png" alt=""></span>' +
+          '<span class="tr-info"><strong>' + t.name + '</strong><small>' + t.desc + '</small></span>' +
+          '<span class="tr-bar"><i style="width:' + Math.round(x.pct * 100) + '%"></i></span>' +
+          '<span class="tr-foot"><span class="tr-prog">' + shown.toLocaleString("en-US") + ' / ' + t.goal.toLocaleString("en-US") + unit +
+          ' · +' + t.bc + ' BC</span>' + action + '</span></div>';
+      }).join("") + '</div>';
+    } else {
+      var tiles = [
+        ["Worlds cleared", worlds + " / " + MAX_LEVEL],
+        ["Stars earned", stars + " / " + MAX_LEVEL * 3],
+        ["3-star worlds", perfectWorlds()],
+        ["Daily challenges", dailiesDone()],
+        ["Rings collected", save.stats.rings.toLocaleString("en-US")],
+        ["Enemies stomped", save.stats.kills.toLocaleString("en-US")],
+        ["Falls", save.stats.deaths.toLocaleString("en-US")],
+        ["Time played", fmtDuration(save.stats.playMs)],
+        ["Best login streak", save.stats.bestStreak + " / 7"]
+      ];
+      html = '<div class="tr-stats">' + tiles.map(function (x) {
+        return '<div class="tr-stat"><small>' + x[0] + '</small><strong>' + x[1] + '</strong></div>';
+      }).join("") + '</div>' +
+        '<p class="tr-note">Rings, stomps, falls and time played are counted from the day this update arrived.</p>';
+    }
+    $("tr-body").innerHTML = html;
+    if (scrollToNext) {
+      var target = $("tr-body").querySelector('.tr-step[data-state="ready"]') ||
+        $("tr-body").querySelector('.tr-step[data-state="locked"]');
+      if (target) $("tr-body").scrollTop = Math.max(0, target.offsetTop - 70);
+    }
+    updateAlerts();
+  }
+  function openTrophyRoom() {
+    trTab = "journey";
+    ensureRankSeen();
+    var ri = rankIndex(worldsCleared()), rankedUp = ri > save.rankSeen;
+    if (rankedUp) {
+      save.rankSeen = ri;
+      persist();
+    }
+    renderTrophyRoom(true);
+    $("tr-message").textContent = rankedUp
+      ? "New rank unlocked: " + RANKS[ri].name + " (" + RANKS[ri].tier + ")!"
+      : "";
+    if (rankedUp) {
+      sfx("claim");
+      vibrate([30, 40, 60]);
+    }
+    show("trophym");
+    $("tr-back").focus();
   }
   function renderGiftSlots() {
     if (!$("dashboard-gift-slots")) return;
@@ -338,6 +673,7 @@
     var box = save.eco.boxes[index];
     if (!box || box.unlockAt > Date.now()) return;
     if (!grantOrSpend("box:" + box.id, 500, "gift_box", { boxId:box.id })) return;
+    save.stats.boxes++;
     sfx("gift");
     vibrate([30, 40, 30, 40, 90]);
     var commons = BALL_CATALOG.filter(function (skin) { return skin.rarity === "Common"; });
@@ -377,7 +713,7 @@
     var category = shopCategory,
       catalog = category === "power"
         ? [
-            { id:"torch", name:"Streetlight", rarity:"Pack", price:4000, icon:"icons/street-light.png", colors:["#3f2508","#ffd23f"], quantity:3, duration:5 },
+            { id:"torch", name:"Streetlight", rarity:"Pack", price:4000, icon:"icons/street-light.png", colors:["#3f2508","#ffd23f"], quantity:3, duration:10 },
             { id:"shield", name:"Shield", rarity:"Pack", price:4000, icon:"icons/shield.png", colors:["#17345a","#78aaff"], quantity:4, duration:3 }
           ]
         : shopCatalog(category);
@@ -484,7 +820,7 @@
   }
   addEventListener("orientationchange", lockLandscape);
   var AUD = null,
-    MUS = { track: "", step: 0, next: 0 };
+    MUS = { track: "" };
   function ac() {
     if (!AC) {
       try {
@@ -516,6 +852,7 @@
       }
     }
     if (AC && AC.state === "suspended") AC.resume();
+    setupMusic();
   }
   function beep(f, d, t, v, f2, category, delay) {
     if (!AC || !AUD || muted) return;
@@ -600,143 +937,66 @@
     if (navigator.vibrate && matchMedia("(pointer:coarse)").matches)
       navigator.vibrate(pattern);
   }
-  function mnote(bus, t, f, d, type, v, f2) {
-    var o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, t);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(v, t + Math.min(0.02, d * 0.3));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + d + 0.03);
+  var MUSIC_FILES = { lobby: "audio/dashboard.mp3", game: "audio/gameplay.mp3" },
+    MUSIC_EL = {},
+    MUSIC_STOP = { lobby: 0, game: 0 };
+  function setupMusic() {
+    if (!AC || !AUD || AUD.musicReady) return;
+    AUD.musicReady = true;
+    ["lobby", "game"].forEach(function (name) {
+      var el = new Audio(MUSIC_FILES[name]);
+      el.loop = true;
+      el.preload = "auto";
+      el.setAttribute("playsinline", "");
+      try {
+        AC.createMediaElementSource(el).connect(AUD[name]);
+      } catch (e) {}
+      MUSIC_EL[name] = el;
+    });
+    // Unlock both players during this tap/key press (needed on iOS); buses are silent until music() fades them in
+    MUSIC_EL.game.play().then(
+      function () {
+        if (MUS.track !== "game") MUSIC_EL.game.pause();
+        MUSIC_EL.game.currentTime = 0;
+      },
+      function () {},
+    );
   }
-  function mkick(bus, t, v) {
-    var o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    o.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + 0.22);
-  }
-  function mnoise(bus, t, d, v, freq, type) {
-    var s = AC.createBufferSource(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    s.buffer = AUD.noise;
-    f.type = type || "highpass";
-    f.frequency.value = freq;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    s.connect(f);
-    f.connect(g);
-    g.connect(bus);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + d + 0.02);
-  }
-  function mf(m) {
-    return 440 * Math.pow(2, (m - 69) / 12);
-  }
-  var LOBBY_PROG = [
-      [48, [0, 4, 7, 11]],
-      [45, [0, 3, 7, 10]],
-      [41, [0, 4, 7, 11]],
-      [43, [0, 4, 7, 9]],
-    ],
-    GAME_PROGS = [
-      [[57, 3], [53, 4], [60, 4], [55, 4]],
-      [[50, 3], [58, 4], [53, 4], [60, 4]],
-      [[52, 3], [48, 4], [55, 4], [50, 4]],
-      [[48, 3], [56, 4], [51, 4], [58, 4]],
-    ];
-  function lobbyStep(step, t, sd) {
-    var bar = Math.floor(step / 8) % 4,
-      i = step % 8,
-      ch = LOBBY_PROG[bar],
-      root = ch[0],
-      tones = ch[1],
-      bus = AUD.lobby;
-    if (i === 0) {
-      tones.forEach(function (iv) {
-        mnote(bus, t, mf(root + 12 + iv), sd * 8.2, "triangle", 0.055);
-      });
-      mnote(bus, t, mf(root - 12), sd * 4, "sine", 0.2);
-    }
-    if (i === 4) mnote(bus, t, mf(root - 12), sd * 3, "sine", 0.14);
-    var arp = [0, 1, 2, 3, 2, 1, 2, 1][i];
-    mnote(bus, t, mf(root + 24 + tones[arp % tones.length]), sd * 1.6, "sine", 0.075);
-    mnote(bus, t, mf(root + 36 + tones[arp % tones.length]), sd * 1.0, "triangle", 0.025);
-    if (step % 2 === 1) mnoise(bus, t, 0.05, 0.03, 7000);
-    if (Math.floor(step / 8) % 2 === 1 && (i === 2 || i === 5 || i === 7)) {
-      var m = [0, 2, 4, 7][(step + i) % 4];
-      mnote(bus, t, mf(root + 36 + [0, 4, 7, 11][m % 4] + (i === 7 ? 5 : 0)), sd * 2.4, "sine", 0.06);
-    }
-  }
-  function gameStep(step, t, sd) {
-    var prog = GAME_PROGS[(lvN - 1) % 4],
-      bar = Math.floor(step / 16) % 4,
-      i = step % 16,
-      ch = prog[bar],
-      root = ch[0],
-      third = ch[1],
-      tri = [0, third, 7],
-      bus = AUD.game,
-      barIdx = Math.floor(step / 16);
-    if (i % 4 === 0) mkick(bus, t, 0.62);
-    if (i === 10 && bar % 2 === 1) mkick(bus, t, 0.4);
-    if (i === 4 || i === 12) {
-      mnoise(bus, t, 0.13, 0.3, 1900, "bandpass");
-      mnote(bus, t, 190, 0.08, "triangle", 0.14, 120);
-    }
-    if (i % 2 === 1) mnoise(bus, t, 0.04, 0.07, 8000);
-    if (i === 14) mnoise(bus, t, 0.12, 0.06, 7000);
-    if ([1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0][i]) {
-      mnote(bus, t, mf(root - 12), sd * 2.2, "square", 0.17);
-      mnote(bus, t, mf(root - 24), sd * 2.4, "sine", 0.26);
-    }
-    var pat = [0, 1, 2, 1, 0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1][i],
-      ar = root + 12 * (i >= 8 ? 3 : 2) + tri[pat];
-    mnote(bus, t, mf(ar), sd * 1.7, "square", 0.085);
-    mnote(bus, t, mf(ar + 12), sd * 1.1, "triangle", 0.04);
-    if (barIdx % 4 >= 2 && i % 2 === 0) {
-      var deg = [0, 2, 1, 2, 3, 2, 1, 0][(i / 2) % 8 | 0],
-        lead = root + 36 + [0, third, 7, 12][deg % 4];
-      mnote(bus, t, mf(lead), sd * 3.4, "sawtooth", 0.06);
-    }
+  function pauseMusic() {
+    ["lobby", "game"].forEach(function (name) {
+      if (MUSIC_EL[name] && !MUSIC_EL[name].paused) MUSIC_EL[name].pause();
+      MUSIC_STOP[name] = 0;
+    });
+    MUS.track = "";
   }
   function music(dt) {
-    if (!AC || !AUD) return;
+    if (!AC || !AUD || !AUD.musicReady) return;
     var want = muted ? "" : S === "menu" ? "lobby" : S === "play" ? "game" : "",
       vol = Math.max(0, Math.min(1, save.audio.music / 100)),
-      t = AC.currentTime;
-    AUD.lobby.gain.setTargetAtTime(want === "lobby" ? vol * 0.5 : 0, t, 0.3);
-    AUD.game.gain.setTargetAtTime(want === "game" ? vol * 1.15 : 0, t, 0.12);
-    if (!want || vol <= 0) {
-      MUS.track = "";
-      return;
-    }
-    if (MUS.track !== want) {
-      MUS.track = want;
-      MUS.step = 0;
-      MUS.next = t + 0.1;
-    }
-    var bpm = want === "game" ? 124 + Math.min(29, lvN - 1) : 88,
-      sd = want === "game" ? 60 / bpm / 4 : 60 / bpm / 2;
-    if (MUS.next < t - 0.5) MUS.next = t + 0.05;
-    while (MUS.next < t + 0.25) {
-      if (want === "game") gameStep(MUS.step, MUS.next, sd);
-      else lobbyStep(MUS.step, MUS.next, sd);
-      MUS.next += sd;
-      MUS.step++;
-    }
+      t = AC.currentTime,
+      now = performance.now();
+    if (vol <= 0) want = "";
+    AUD.lobby.gain.setTargetAtTime(want === "lobby" ? vol : 0, t, 0.3);
+    AUD.game.gain.setTargetAtTime(want === "game" ? vol : 0, t, 0.12);
+    MUS.track = want;
+    ["lobby", "game"].forEach(function (name) {
+      var el = MUSIC_EL[name];
+      if (!el) return;
+      if (name === want) {
+        MUSIC_STOP[name] = 0;
+        if (el.paused) {
+          var pr = el.play();
+          if (pr && pr.catch) pr.catch(function () {});
+        }
+      } else if (!el.paused) {
+        // let the fade-out finish, then pause (position is kept for pause/resume)
+        if (!MUSIC_STOP[name]) MUSIC_STOP[name] = now + 900;
+        else if (now > MUSIC_STOP[name]) {
+          el.pause();
+          MUSIC_STOP[name] = 0;
+        }
+      }
+    });
   }
   document.addEventListener(
     "click",
@@ -1283,7 +1543,7 @@
         { x: 1640, y: 420, w: 160, h: 18 },
       ];
       rg = [
-        180, 330, 510, 735, 820, 1010, 1260, 1460, 1620, 1780, 1980, 2160, 2340,
+        180, 330, 590, 735, 820, 1010, 1260, 1460, 1620, 1780, 1980, 2160, 2340,
         2550, 2700, 2860,
       ].map(function (px, index) {
         return {
@@ -1578,7 +1838,7 @@
     };
   }
   function show(id) {
-    ["stm", "welcomem", "lvm", "shopm", "loginm", "psm", "stgm", "wnm", "boxm", "ovm", "installm"].forEach(function (m) {
+    ["stm", "welcomem", "lvm", "shopm", "loginm", "trophym", "psm", "stgm", "wnm", "boxm", "ovm", "installm"].forEach(function (m) {
       $(m).classList.toggle("hid", m !== id);
     });
   }
@@ -1627,8 +1887,7 @@
     B = newBall(100, 480);
     P = [];
     cam = 0;
-    musicClock = 0;
-    musicStep = 0;
+    if (MUSIC_EL.game) MUSIC_EL.game.currentTime = 0;
     S = "play";
     sfx("go");
     show(null);
@@ -1643,7 +1902,6 @@
   }
   function menu() {
     lockLandscape();
-    awardLogin();
     S = "menu";
     hud(false);
     dailyMode = false;
@@ -1696,7 +1954,7 @@
       $("welcome-error").textContent = "";
       show("welcomem");
       $("welcome-name").focus();
-    }
+    } else maybeOpenLoginTrail();
   }
   function pause() {
     if (S === "play") {
@@ -1782,12 +2040,52 @@
     show("shopm");
   };
   $("login-trail-open").onclick = function () {
+    $("login-trail-result").textContent = "";
     renderLoginTrail();
     show("loginm");
   };
+  $("login-trail-claim").onclick = function () {
+    var claim = awardLogin();
+    if (!claim) return;
+    sfx("claim");
+    vibrate([30, 40, 60]);
+    renderLoginTrail();
+    renderGiftSlots();
+    updateAlerts();
+    $("login-trail-result").textContent = "Day " + claim.day + " reward claimed: " + claim.reward.label + " ✓";
+  };
   $("login-trail-back").onclick = function () {
     show("stm");
+    updateAlerts();
   };
+  $("player-card-open").onclick = openTrophyRoom;
+  $("tr-back").onclick = function () {
+    show("stm");
+    updateAlerts();
+  };
+  $("tr-tabs").addEventListener("click", function (e) {
+    var tab = e.target.closest(".tr-tab");
+    if (!tab) return;
+    trTab = tab.dataset.tab;
+    $("tr-message").textContent = "";
+    renderTrophyRoom(trTab === "journey");
+    $("tr-body").scrollTop = trTab === "journey" ? $("tr-body").scrollTop : 0;
+  });
+  $("tr-body").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-journey], button[data-trophy], button[data-claimall]");
+    if (!btn || btn.disabled) return;
+    var note = btn.dataset.claimall
+      ? btn.dataset.claimall === "journey" ? claimAllJourney() : claimAllTrophies()
+      : btn.dataset.journey ? claimJourney(Number(btn.dataset.journey)) : claimTrophy(btn.dataset.trophy);
+    if (!note) return;
+    sfx("claim");
+    vibrate([30, 40, 60]);
+    var top = $("tr-body").scrollTop;
+    renderTrophyRoom(false);
+    $("tr-body").scrollTop = top;
+    renderGiftSlots();
+    $("tr-message").textContent = "Claimed — " + note;
+  });
   $("shop-back").onclick = function () {
     show("stm");
   };
@@ -1821,7 +2119,10 @@
     if (e.target === $("boxm")) closeGiftReveal();
   });
   setInterval(function () {
-    if (S === "menu") renderGiftSlots();
+    if (S === "menu") {
+      renderGiftSlots();
+      updateAlerts();
+    }
     if (!$("loginm").classList.contains("hid")) updateLoginTrailCountdown();
   }, 1000);
   $("back").onclick = function () {
@@ -1839,12 +2140,14 @@
     persist();
     updateDashboard();
     show("stm");
+    maybeOpenLoginTrail();
   });
   $("welcome-cancel").onclick = function () {
     save.playerName = "Player";
     persist();
     updateDashboard();
     show("stm");
+    maybeOpenLoginTrail();
   };
   function openSettings(returnModal) {
     ac();
@@ -1935,7 +2238,7 @@
   $("torch-button").onclick = function () {
     if (S !== "play" || !G || G.torchActive > 0 || save.eco.power.torch <= 0) return;
     save.eco.power.torch--;
-    G.torchActive = 5;
+    G.torchActive = 10;
     sfx("power");
     persist();
     updatePowerHud();
@@ -2091,6 +2394,8 @@
     vibrate(55);
     G.lives--;
     G.deaths++;
+    save.stats.deaths++;
+    persist();
     burst(B.x, B.y, 24, "#ff4d4d");
     beep(260, 0.4, "sawtooth", 0.08, 50);
     if (
@@ -2127,6 +2432,8 @@
   function win() {
     S = "win";
     hud(false);
+    save.stats.wins++;
+    if (G.deaths === 0) save.stats.flawless++;
     var levelEarned = 0,
       firstEarned = 0,
       giftBoxAwarded = false;
@@ -2354,6 +2661,7 @@
       if (!q.c && near(q, B.r + 13)) {
         q.c = 1;
         G.rings++;
+        save.stats.rings++;
         G.score += 50;
         var ringKey = "level-" + lvN + "-ring-" + ringIndex;
         if (!save.eco.rings[ringKey]) {
@@ -2385,6 +2693,7 @@
         if (B.vy > 60 && B.y < e.y - 4) {
           e.dead = 1;
           G.kills++;
+          save.stats.kills++;
           B.vy = -520;
           G.score += 100;
           burst(e.x, e.y, 12, th().en);
@@ -4552,13 +4861,19 @@
   }
 
 
-  var last = performance.now();
+  var last = performance.now(),
+    lastStatsSave = last;
   function loop(n) {
     var dt = Math.min(0.033, (n - last) / 1000);
     last = n;
     if (S === "play") {
       for (var i = 0; i < 3; i++) phys(dt / 3);
       logic(dt);
+      save.stats.playMs += dt * 1000;
+      if (n - lastStatsSave > 15000) {
+        lastStatsSave = n;
+        persist();
+      }
     } else if (S === "menu") {
       G.t += dt;
       cam = (cam + 40 * dt) % Math.max(1, Lw - VW);
@@ -4657,6 +4972,10 @@
   );
   document.addEventListener("visibilitychange", function () {
     if (document.hidden && S === "play") pause();
+    if (document.hidden) {
+      pauseMusic();
+      persist();
+    }
   });
 })();
 
