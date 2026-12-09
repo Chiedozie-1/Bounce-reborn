@@ -1,4 +1,4 @@
-const CACHE = "bounce-reborn-v40";
+const CACHE = "bounce-reborn-v43";
 const CORE = [
   "./",
   "index.html",
@@ -39,6 +39,44 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// Music files: cached on first play, served with Range support (needed for <audio> playback)
+async function audioResponse(req) {
+  const cache = await caches.open(CACHE);
+  let res = await cache.match(req.url);
+  if (!res) {
+    res = await fetch(req.url);
+    if (!res.ok) return res;
+    await cache.put(req.url, res.clone());
+  }
+  const range = req.headers.get("range");
+  if (!range) return res;
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  const m = /bytes=(\d*)-(\d*)/.exec(range);
+  let start = m && m[1] ? parseInt(m[1], 10) : 0;
+  let end = m && m[2] ? parseInt(m[2], 10) : size - 1;
+  if (m && !m[1] && m[2]) {
+    start = Math.max(0, size - parseInt(m[2], 10));
+    end = size - 1;
+  }
+  end = Math.min(end, size - 1);
+  if (start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${size}` },
+    });
+  }
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    statusText: "Partial Content",
+    headers: {
+      "Content-Type": "audio/mpeg",
+      "Content-Range": `bytes ${start}-${end}/${size}`,
+      "Content-Length": String(end - start + 1),
+    },
+  });
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -55,6 +93,12 @@ self.addEventListener("fetch", (e) => {
         })
         .catch(() => caches.match("index.html")),
     );
+    return;
+  }
+
+  // Background music
+  if (url.origin === location.origin && url.pathname.includes("/audio/")) {
+    e.respondWith(audioResponse(req));
     return;
   }
 
