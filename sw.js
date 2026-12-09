@@ -1,4 +1,4 @@
-const CACHE = "bounce-reborn-v43";
+const CACHE = "bounce-reborn-v41";
 const CORE = [
   "./",
   "index.html",
