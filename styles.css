@@ -1244,8 +1244,6 @@ button.mode-card:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-inline: auto;
 }
-.shop-grid-trail,
-.shop-grid-bounce,
 .shop-grid-portal {
   grid-template-columns: repeat(auto-fit, minmax(210px, 280px));
   justify-content: center;
@@ -1371,8 +1369,6 @@ button.mode-card:hover {
   .shop-item-action {
     font-size: 14px;
   }
-  .shop-grid-trail,
-  .shop-grid-bounce,
   .shop-grid-portal {
     grid-template-columns: minmax(0, 280px);
   }
@@ -1624,6 +1620,18 @@ button.mode-card:hover {
   color: var(--fg);
   font: inherit;
   cursor: pointer;
+}
+.power-button > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.power-button img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 .power-button small {
   position: absolute;
@@ -2654,8 +2662,6 @@ button.mode-card:hover {
 @keyframes pvShine { 0% { left: -40%; } 60%,100% { left: 130%; } }
 @keyframes pvBob { 0%,100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
 
-.shop-item-trail .shop-item-preview,
-.shop-item-bounce .shop-item-preview,
 .shop-item-portal .shop-item-preview {
   width: 100%; max-width: 210px; height: 84px; flex: 0 0 84px; border-radius: 16px;
   background: linear-gradient(160deg, #1a2752, #0a1030); position: relative; overflow: hidden;

@@ -224,20 +224,6 @@
     { id:"cosmic", name:"Cosmic", rarity:"Legendary", price:10000, fx:"swirl", colors:["#d7e1ff","#5d6eff","#111b66"], preview:"●" },
     { id:"galaxy", name:"Galaxy", rarity:"Legendary", price:10000, fx:"sparkle", colors:["#efe0ff","#7a4dff","#0b0634"], preview:"●" }
   ];
-  var TRAIL_CATALOG = [
-    { id:"bubble", name:"Bubble Trail", rarity:"Common", price:1500, colors:["#173a66","#8fd8ff"] },
-    { id:"ember", name:"Ember Trail", rarity:"Uncommon", price:2000, colors:["#4a1608","#ff9a3c"] },
-    { id:"starlight", name:"Starlight Trail", rarity:"Rare", price:2000, colors:["#251c50","#ffd23f"] },
-    { id:"frost", name:"Frost Trail", rarity:"Rare", price:2500, colors:["#173a66","#cfeeff"] },
-    { id:"rainbow", name:"Rainbow Trail", rarity:"Epic", price:4000, colors:["#251c50","#ff6fa8"] }
-  ];
-  var BOUNCE_CATALOG = [
-    { id:"pop", name:"Pop Ripple", rarity:"Common", price:2000, colors:["#233057","#ffffff"] },
-    { id:"spark", name:"Spark Ring", rarity:"Rare", price:3000, colors:["#362060","#ff6fa8"] },
-    { id:"starburst", name:"Star Burst", rarity:"Rare", price:3500, colors:["#33280f","#ffd23f"] },
-    { id:"shockwave", name:"Shockwave", rarity:"Epic", price:4000, colors:["#143056","#96d7ff"] },
-    { id:"confetti", name:"Confetti Pop", rarity:"Legendary", price:5000, colors:["#3a1d52","#ff6fa8"] }
-  ];
   var PORTAL_CATALOG = [
     { id:"aurora", name:"Aurora Portal", rarity:"Epic", price:3000, colors:["#14335a","#78e6c2"] },
     { id:"sungate", name:"Sun Gate", rarity:"Rare", price:3500, colors:["#4a3410","#ffd23f"] },
@@ -246,10 +232,6 @@
     { id:"neon", name:"Neon Gate", rarity:"Legendary", price:8000, colors:["#101a40","#3ee6ff"] }
   ];
   function fxPreview(cat, id) {
-    if (cat === "trail")
-      return '<span class="pv pv-trail" data-fx="' + id + '"><b></b><b></b><b></b><b></b><b></b><i class="pv-ball"></i></span>';
-    if (cat === "bounce")
-      return '<span class="pv pv-bounce" data-fx="' + id + '"><u class="r1"></u><u class="r2"></u><s></s><s></s><s></s><s></s><s></s><s></s><i class="pv-ball"></i></span>';
     return '<span class="pv pv-portal" data-fx="' + id + '"><i class="pp-o"></i><i class="pp-i"></i><em></em><em></em><em></em></span>';
   }
   function updateBalances() {
@@ -703,8 +685,6 @@
   }
   var shopCategory = "ball";
   function shopCatalog(category) {
-    if (category === "trail") return TRAIL_CATALOG;
-    if (category === "bounce") return BOUNCE_CATALOG;
     if (category === "portal") return PORTAL_CATALOG;
     return BALL_CATALOG;
   }
@@ -738,7 +718,7 @@
             : "",
         preview = item.icon
           ? '<img src="' + item.icon + '" alt="">'
-          : category === "trail" || category === "bounce" || category === "portal"
+          : category === "portal"
             ? fxPreview(category, item.id)
             : item.preview,
         buttonText = owned
