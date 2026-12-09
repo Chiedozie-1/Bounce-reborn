@@ -713,7 +713,7 @@
     var category = shopCategory,
       catalog = category === "power"
         ? [
-            { id:"torch", name:"Streetlight", rarity:"Pack", price:4000, icon:"icons/street-light.png", colors:["#3f2508","#ffd23f"], quantity:3, duration:5 },
+            { id:"torch", name:"Streetlight", rarity:"Pack", price:4000, icon:"icons/street-light.png", colors:["#3f2508","#ffd23f"], quantity:3, duration:10 },
             { id:"shield", name:"Shield", rarity:"Pack", price:4000, icon:"icons/shield.png", colors:["#17345a","#78aaff"], quantity:4, duration:3 }
           ]
         : shopCatalog(category);
@@ -2238,7 +2238,7 @@
   $("torch-button").onclick = function () {
     if (S !== "play" || !G || G.torchActive > 0 || save.eco.power.torch <= 0) return;
     save.eco.power.torch--;
-    G.torchActive = 5;
+    G.torchActive = 10;
     sfx("power");
     persist();
     updatePowerHud();
