@@ -450,7 +450,7 @@
     return Math.max(0, save.eco.owned.length - 1);
   }
   function findCatalogItem(id) {
-    var lists = [BALL_CATALOG, TRAIL_CATALOG], i, hit;
+    var lists = [BALL_CATALOG], i, hit;
     for (i = 0; i < lists.length; i++) {
       hit = lists[i].find(function (it) { return it.id === id; });
       if (hit) return hit;

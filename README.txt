@@ -1,4 +1,4 @@
 Upload these to your GitHub repo (replace the old ones):
   app.js, index.html, styles.css, sw.js, and the new audio folder (audio/dashboard.mp3, audio/gameplay.mp3)
 Keep as they are: update.js, manifest.webmanifest, and the icons folder.
-sw.js cache version is now bounce-reborn-v44 and styles.css?v=32 so installed players get the update.
+sw.js cache version is now bounce-reborn-v45 and styles.css?v=32 so installed players get the update.
