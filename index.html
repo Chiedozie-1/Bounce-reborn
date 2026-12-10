@@ -156,6 +156,7 @@
             required
           />
           <p class="welcome-error" id="welcome-error" aria-live="polite"></p>
+          <p class="welcome-note">We collect anonymous play stats to improve the game. You can turn this off in Settings.</p>
           <div class="welcome-actions">
             <button class="btn" type="submit">Let’s go</button>
             <button class="btn alt" id="welcome-cancel" type="button">Cancel</button>
@@ -291,6 +292,12 @@
             <output id="effects-volume-value" for="effects-volume">100%</output>
           </div>
         </div>
+        <div class="volume-setting">
+          <label class="toggle-row" for="analytics-toggle">
+            <span>Share anonymous play stats<small>Helps us improve the game. We never collect anything personal.</small></span>
+            <input id="analytics-toggle" type="checkbox" checked />
+          </label>
+        </div>
         <button class="btn alt" id="settings-back">Back</button>
       </div>
     </div>
@@ -383,6 +390,7 @@
         </div>
       </section>
     </div>
+    <script src="track.js"></script>
     <script src="app.js"></script>
     <script src="update.js?v=2"></script>
   </body>

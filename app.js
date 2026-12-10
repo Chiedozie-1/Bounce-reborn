@@ -134,6 +134,11 @@
     save.u = save.u || 1;
   }
   normalizeEconomy();
+  function track(type, data) {
+    try {
+      if (window.BRTrack) window.BRTrack.event(type, data);
+    } catch (e) {}
+  }
   function grantOrSpend(key, amount, type, details) {
     var ledgerKey = "bc:" + key;
     if (save.eco.ledger.some(function (entry) {
@@ -199,6 +204,7 @@
     if (!alreadyAwarded && reward.giftBox) earnGiftBox("login-trail:" + date);
     persist();
     updateBalances();
+    track("login_claim", { day: day, streak: day });
     return { day:day, reward:reward };
   }
   function claimAchievement(id, title, reward) {
@@ -350,7 +356,7 @@
     { at:10, bc:400, label:"+400 BC", icon:"coin" },
     { at:13, power:"shield", qty:2, label:"Shield ×2", icon:"icons/shield.png" },
     { at:16, bc:500, giftBox:true, label:"+500 BC + Gift Box", icon:"icons/gift.png" },
-    { at:20, item:"ember", label:"Ember Trail" },
+    { at:20, item:"aqua", label:"Aqua Glass Ball" },
     { at:25, item:"gold", label:"Gold Rush Ball" },
     { at:30, item:"galaxy", label:"Galaxy Ball" }
   ];
@@ -447,10 +453,12 @@
     { id:"hunter-25", name:"Trophy Hunter", desc:"Claim 25 trophies", goal:25, bc:250, val:function () { return Object.keys(save.eco.trophies).length; } }
   ];
   function shopItems() {
-    return Math.max(0, save.eco.owned.length - 1);
+    return save.eco.owned.filter(function (id) {
+      return id !== "classic" && !!findCatalogItem(id);
+    }).length;
   }
   function findCatalogItem(id) {
-    var lists = [BALL_CATALOG], i, hit;
+    var lists = [BALL_CATALOG, PORTAL_CATALOG], i, hit;
     for (i = 0; i < lists.length; i++) {
       hit = lists[i].find(function (it) { return it.id === id; });
       if (hit) return hit;
@@ -493,6 +501,7 @@
     }
     persist();
     updateBalances();
+    track("journey_claim", { at: at });
     return note;
   }
   function claimTrophy(id) {
@@ -501,6 +510,7 @@
     save.eco.trophies[id] = Date.now();
     grantOrSpend("trophy:" + id, t.bc, "trophy", { id:id });
     persist();
+    track("trophy_claim", { id: id, bc: t.bc });
     return t.name + ": +" + t.bc + " BC";
   }
   function claimAllTrophies() {
@@ -656,6 +666,7 @@
     if (!box || box.unlockAt > Date.now()) return;
     if (!grantOrSpend("box:" + box.id, 500, "gift_box", { boxId:box.id })) return;
     save.stats.boxes++;
+    track("box_open", {});
     sfx("gift");
     vibrate([30, 40, 30, 40, 90]);
     var commons = BALL_CATALOG.filter(function (skin) { return skin.rarity === "Common"; });
@@ -747,6 +758,7 @@
         return;
       }
       save.eco.power[pack.charges] += pack.quantity;
+      track("purchase", { item: id, cat: "power", price: 4000 });
       sfx("buy");
       persist();
       $("shop-message").textContent = pack.quantity + " " + (id === "torch" ? "Streetlight" : "Shield") + " charges added.";
@@ -781,6 +793,7 @@
     save.eco.owned.push(id);
     save.eco.equipped[category] = id;
     persist();
+    track("purchase", { item: id, cat: category, price: item.price });
     sfx("buy");
     $("shop-message").textContent = item.name + " purchased and equipped.";
     renderShop();
@@ -1837,6 +1850,7 @@
     dailySeed = challenge ? challenge.seed : null;
     if (challenge) n = challenge.level;
     lvN = n;
+    if (!challenge) track("level_start", { l: n });
     gen(n, dailyMode ? dailySeed : undefined);
     dailyObjective = challenge ? prepareDailyObjective(challenge) : null;
     G = {
@@ -1882,6 +1896,7 @@
   }
   function menu() {
     lockLandscape();
+    if ((S === "play" || S === "pause") && !dailyMode) track("level_quit", { l: lvN });
     S = "menu";
     hud(false);
     dailyMode = false;
@@ -2119,6 +2134,7 @@
     save.playerName = name;
     persist();
     updateDashboard();
+    if (window.BRTrack) window.BRTrack.flush();
     show("stm");
     maybeOpenLoginTrail();
   });
@@ -2138,6 +2154,7 @@
     $("effects-volume").value = save.audio.effects;
     $("music-volume-value").value = save.audio.music + "%";
     $("effects-volume-value").value = save.audio.effects + "%";
+    $("analytics-toggle").checked = !window.BRTrack || window.BRTrack.enabled();
     show("stgm");
   }
   $("menu-settings").onclick = function () {
@@ -2376,6 +2393,7 @@
     G.deaths++;
     save.stats.deaths++;
     persist();
+    if (!dailyMode) track("level_death", { l: lvN, x: B.x });
     burst(B.x, B.y, 24, "#ff4d4d");
     beep(260, 0.4, "sawtooth", 0.08, 50);
     if (
@@ -2422,6 +2440,8 @@
       bonus = Math.max(0, Math.floor((par * 1.5 - G.t) * 10)) + st * 100;
     G.score += bonus;
     G.lives = Math.min(5, G.lives + 1);
+    if (dailyMode) track("daily_complete", {});
+    else track("level_win", { l: lvN, st: st, t: G.t, d: G.deaths, r: G.rings });
     if (dailyMode) {
       save.daily[dailyDate] = Math.max(
         Number(save.daily[dailyDate]) || 0,
@@ -4862,6 +4882,36 @@
     draw();
     requestAnimationFrame(loop);
   }
+  function trackProfile() {
+    var w = worldsCleared();
+    return {
+      name: save.playerName,
+      worlds: w,
+      stars: totalStars(),
+      rings: save.stats.rings,
+      kills: save.stats.kills,
+      deaths: save.stats.deaths,
+      wins: save.stats.wins,
+      flawless: save.stats.flawless,
+      boxes: save.stats.boxes,
+      trophies: Object.keys(save.eco.trophies).length,
+      journey: Object.keys(save.eco.journey).length,
+      daily: dailiesDone(),
+      balance: save.eco.balance,
+      spent: save.stats.spent,
+      streak: save.eco.loginStreak,
+      best: save.stats.bestStreak,
+      rank: rankIndex(w),
+      owned: shopItems(),
+    };
+  }
+  if (window.BRTrack) {
+    window.BRTrack.setProfile(trackProfile);
+    window.BRTrack.setPlaying(function () { return S === "play"; });
+  }
+  $("analytics-toggle").addEventListener("change", function (e) {
+    if (window.BRTrack) window.BRTrack.setEnabled(e.target.checked);
+  });
   menu();
   requestAnimationFrame(loop);
 

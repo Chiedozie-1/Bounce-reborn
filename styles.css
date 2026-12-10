@@ -3186,3 +3186,51 @@ button.player-card:focus-visible,
 .tr-toolbar .tr-all {
   margin-bottom: 0;
 }
+
+/* ---- Analytics switch + note ---- */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.toggle-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.toggle-row input {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--acc2);
+  cursor: pointer;
+}
+.welcome-note {
+  margin-top: 4px;
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.volume-setting label.toggle-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.volume-setting label.toggle-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.volume-setting label.toggle-row input {
+  flex: 0 0 24px;
+  margin: 0;
+}
