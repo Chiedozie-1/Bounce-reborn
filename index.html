@@ -38,11 +38,21 @@
       <button class="ib" id="pb" aria-label="Pause">❚❚</button
       ><button class="ib" id="mb" aria-label="Mute sound">♪</button
       ><button class="ib" id="sg" aria-label="Open settings">⚙</button>
-      <button class="power-button hid" id="torch-button" aria-label="Activate Streetlight">
-        <span><img src="icons/street-light.png" alt=""></span><small id="torch-count">0</small>
+      <button
+        class="power-button hid"
+        id="torch-button"
+        aria-label="Activate Streetlight"
+      >
+        <span><img src="icons/street-light.png" alt="" /></span
+        ><small id="torch-count">0</small>
       </button>
-      <button class="power-button hid" id="shield-button" aria-label="Activate Shield">
-        <span><img src="icons/shield.png" alt=""></span><small id="shield-count">0</small>
+      <button
+        class="power-button hid"
+        id="shield-button"
+        aria-label="Activate Shield"
+      >
+        <span><img src="icons/shield.png" alt="" /></span
+        ><small id="shield-count">0</small>
       </button>
     </div>
     <div class="hid" id="js" aria-label="Movement joystick">
@@ -69,15 +79,37 @@
         <header class="lobby-header">
           <div class="lobby-brand">
             <span class="brand-ball" aria-hidden="true">●</span>
-            <div><strong>Bounce Reborn</strong><small>SOLO ADVENTURE</small></div>
+            <div>
+              <strong>Bounce Reborn</strong><small>SOLO ADVENTURE</small>
+            </div>
           </div>
           <div class="player-header">
-            <button class="player-card" id="player-card-open" type="button" aria-label="Open Trophy Room">
-              <span class="player-avatar" id="dashboard-avatar" aria-hidden="true">●</span>
-              <span><strong id="dashboard-player-name">Player</strong><small id="dashboard-level">Level 1</small></span>
-              <span class="player-progress"><i id="dashboard-progress"></i></span>
+            <button
+              class="player-card"
+              id="player-card-open"
+              type="button"
+              aria-label="Open Trophy Room"
+            >
+              <span
+                class="player-avatar"
+                id="dashboard-avatar"
+                aria-hidden="true"
+                >●</span
+              >
+              <span
+                ><strong id="dashboard-player-name">Player</strong
+                ><small id="dashboard-level">Level 1</small></span
+              >
+              <span class="player-progress"
+                ><i id="dashboard-progress"></i
+              ></span>
             </button>
-            <button class="lobby-icon login-trail-open" id="login-trail-open" type="button" aria-label="Open login trail">
+            <button
+              class="lobby-icon login-trail-open"
+              id="login-trail-open"
+              type="button"
+              aria-label="Open login trail"
+            >
               Login Trail
             </button>
           </div>
@@ -86,8 +118,16 @@
               <span class="bc-coin" aria-hidden="true">BC</span>
               <span id="dashboard-balance-value">0</span> BC
             </div>
-            <button class="lobby-icon" id="shop" aria-label="Open shop">Shop</button>
-            <button class="lobby-icon" id="menu-settings" aria-label="Open settings">⚙</button>
+            <button class="lobby-icon" id="shop" aria-label="Open shop">
+              Shop
+            </button>
+            <button
+              class="lobby-icon"
+              id="menu-settings"
+              aria-label="Open settings"
+            >
+              ⚙
+            </button>
           </div>
         </header>
         <main class="lobby-main">
@@ -109,11 +149,16 @@
               <span class="art-ball">●</span>
               <span class="art-portal">◎</span>
             </div>
-            <div class="world-tag"><span>CONTINUE IN</span><strong id="dashboard-world">Sunny Meadow</strong></div>
+            <div class="world-tag">
+              <span>CONTINUE IN</span
+              ><strong id="dashboard-world">Sunny Meadow</strong>
+            </div>
           </section>
           <aside class="lobby-side">
             <button class="mode-card daily-card" id="daily">
-              <span class="mode-icon"><img src="icons/star.png" alt="" aria-hidden="true" /></span>
+              <span class="mode-icon"
+                ><img src="icons/star.png" alt="" aria-hidden="true"
+              /></span>
               <span>
                 <small id="daily-card-status">NEW CHALLENGE</small>
                 <strong id="daily-card-title">Daily Challenge</strong>
@@ -129,18 +174,33 @@
               />
             </button>
             <div class="mode-card events-card">
-              <span class="mode-icon"><img src="icons/trophy-star.png" alt="" aria-hidden="true" /></span>
-              <span><small>COMING SOON</small><strong>Weekly Events</strong><em>More solo adventures are on the way</em></span>
+              <span class="mode-icon"
+                ><img src="icons/trophy-star.png" alt="" aria-hidden="true"
+              /></span>
+              <span
+                ><small>COMING SOON</small><strong>Weekly Events</strong
+                ><em>More solo adventures are on the way</em></span
+              >
             </div>
             <section class="gift-area">
-              <div class="section-heading"><span><small>YOUR REWARDS</small><strong>Gift Boxes</strong></span><span class="slot-count">3 SLOTS</span></div>
+              <div class="section-heading">
+                <span
+                  ><small>YOUR REWARDS</small><strong>Gift Boxes</strong></span
+                ><span class="slot-count">3 SLOTS</span>
+              </div>
               <div class="gift-slots" id="dashboard-gift-slots"></div>
             </section>
           </aside>
         </main>
       </div>
     </div>
-    <div class="modal hid" id="welcomem" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div
+      class="modal hid"
+      id="welcomem"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+    >
       <section class="panel welcome-panel">
         <h1 id="welcome-title">Welcome!</h1>
         <p>What should we call you? Your name will appear on leaderboards.</p>
@@ -156,10 +216,15 @@
             required
           />
           <p class="welcome-error" id="welcome-error" aria-live="polite"></p>
-          <p class="welcome-note">We collect anonymous play stats to improve the game. You can turn this off in Settings.</p>
+          <p class="welcome-note">
+            We collect anonymous play stats to improve the game. You can turn
+            this off in Settings.
+          </p>
           <div class="welcome-actions">
             <button class="btn" type="submit">Let’s go</button>
-            <button class="btn alt" id="welcome-cancel" type="button">Cancel</button>
+            <button class="btn alt" id="welcome-cancel" type="button">
+              Cancel
+            </button>
           </div>
         </form>
         <p class="welcome-note">Your name is saved on this device for now.</p>
@@ -170,15 +235,40 @@
         <h2>Choose a level</h2>
         <div id="lvs"></div>
         <section class="level-objectives" aria-live="polite">
-          <p id="level-prompt">Choose an unlocked world to see its 3-star objectives.</p>
+          <p id="level-prompt">
+            Choose an unlocked world to see its 3-star objectives.
+          </p>
           <div class="hid" id="level-details">
             <h3 id="level-objective-title"></h3>
             <ul class="objective-list">
-              <li><span>★</span><span><strong>Clear the world</strong><small>Collect every ring and reach the portal.</small></span></li>
-              <li><span>★</span><span><strong>Keep all your lives</strong><small>Reach the portal without dying.</small></span></li>
-              <li><span>★</span><span><strong>Beat the time target</strong><small>Finish in under <b id="level-par-time"></b>.</small></span></li>
+              <li>
+                <span>★</span
+                ><span
+                  ><strong>Clear the world</strong
+                  ><small>Collect every ring and reach the portal.</small></span
+                >
+              </li>
+              <li>
+                <span>★</span
+                ><span
+                  ><strong>Keep all your lives</strong
+                  ><small>Reach the portal without dying.</small></span
+                >
+              </li>
+              <li>
+                <span>★</span
+                ><span
+                  ><strong>Beat the time target</strong
+                  ><small
+                    >Finish in under <b id="level-par-time"></b>.</small
+                  ></span
+                >
+              </li>
             </ul>
-            <p class="objective-note">The world must be cleared to earn stars. Each extra objective earns one more star.</p>
+            <p class="objective-note">
+              The world must be cleared to earn stars. Each extra objective
+              earns one more star.
+            </p>
             <button class="btn" id="start-level">Start world</button>
           </div>
         </section>
@@ -195,7 +285,9 @@
           </strong>
         </div>
         <div class="shop-tabs" id="shop-tabs">
-          <button class="shop-tab active" data-category="ball">Ball Skins</button>
+          <button class="shop-tab active" data-category="ball">
+            Ball Skins
+          </button>
           <button class="shop-tab" data-category="power">Power-ups</button>
           <button class="shop-tab" data-category="portal">Portals</button>
         </div>
@@ -205,32 +297,92 @@
       </div>
     </div>
     <div class="modal hid" id="loginm">
-      <section class="panel login-trail-panel" role="dialog" aria-modal="true" aria-labelledby="login-trail-title">
+      <section
+        class="panel login-trail-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-trail-title"
+      >
         <h2 id="login-trail-title">Login Trail</h2>
-        <p>Log in 7 days in a row to reach the end of the trail. Miss a day and it restarts at Day 1.</p>
+        <p>
+          Log in 7 days in a row to reach the end of the trail. Miss a day and
+          it restarts at Day 1.
+        </p>
         <div class="login-trail-viewport">
-          <div class="login-trail-map" id="login-trail-map" role="list" aria-label="Seven-day login rewards"></div>
+          <div
+            class="login-trail-map"
+            id="login-trail-map"
+            role="list"
+            aria-label="Seven-day login rewards"
+          ></div>
         </div>
-        <p class="login-trail-result" id="login-trail-result" aria-live="polite"></p>
+        <p
+          class="login-trail-result"
+          id="login-trail-result"
+          aria-live="polite"
+        ></p>
         <p class="login-next-reward" id="login-next-reward"></p>
         <div class="row login-trail-actions">
-          <button class="btn" id="login-trail-claim" type="button">Claim reward</button>
-          <button class="btn alt" id="login-trail-back" type="button">Back</button>
+          <button class="btn" id="login-trail-claim" type="button">
+            Claim reward
+          </button>
+          <button class="btn alt" id="login-trail-back" type="button">
+            Back
+          </button>
         </div>
       </section>
     </div>
     <div class="modal hid" id="trophym">
-      <section class="panel tr-panel" role="dialog" aria-modal="true" aria-labelledby="tr-name">
+      <section
+        class="panel tr-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tr-name"
+      >
         <div class="tr-head">
           <span class="player-avatar" id="tr-avatar" aria-hidden="true">●</span>
-          <span class="tr-who"><strong id="tr-name">Player</strong><small id="tr-rank">Rookie Roller</small></span>
+          <span class="tr-who"
+            ><strong id="tr-name">Player</strong
+            ><small id="tr-rank">Rookie Roller</small></span
+          >
           <span class="tr-sum" id="tr-sum"></span>
-          <button class="btn alt tr-close" id="tr-back" type="button">Back</button>
+          <button class="btn alt tr-close" id="tr-back" type="button">
+            Back
+          </button>
         </div>
-        <div class="tr-tabs" id="tr-tabs" role="tablist" aria-label="Trophy Room sections">
-          <button class="tr-tab active" type="button" role="tab" data-tab="journey" aria-selected="true">Journey</button>
-          <button class="tr-tab" type="button" role="tab" data-tab="trophies" aria-selected="false">Trophies</button>
-          <button class="tr-tab" type="button" role="tab" data-tab="stats" aria-selected="false">Stats</button>
+        <div
+          class="tr-tabs"
+          id="tr-tabs"
+          role="tablist"
+          aria-label="Trophy Room sections"
+        >
+          <button
+            class="tr-tab active"
+            type="button"
+            role="tab"
+            data-tab="journey"
+            aria-selected="true"
+          >
+            Journey
+          </button>
+          <button
+            class="tr-tab"
+            type="button"
+            role="tab"
+            data-tab="trophies"
+            aria-selected="false"
+          >
+            Trophies
+          </button>
+          <button
+            class="tr-tab"
+            type="button"
+            role="tab"
+            data-tab="stats"
+            aria-selected="false"
+          >
+            Stats
+          </button>
         </div>
         <p class="tr-message" id="tr-message" aria-live="polite"></p>
         <div class="tr-body" id="tr-body"></div>
@@ -260,9 +412,15 @@
               autocomplete="nickname"
               aria-describedby="player-name-message"
             />
-            <button class="btn" id="change-player-name" type="button">Change</button>
+            <button class="btn" id="change-player-name" type="button">
+              Change
+            </button>
           </div>
-          <p class="player-name-message" id="player-name-message" aria-live="polite"></p>
+          <p
+            class="player-name-message"
+            id="player-name-message"
+            aria-live="polite"
+          ></p>
         </div>
         <div class="volume-setting">
           <label for="music-volume">Background music</label>
@@ -294,7 +452,12 @@
         </div>
         <div class="volume-setting">
           <label class="toggle-row" for="analytics-toggle">
-            <span>Share anonymous play stats<small>Helps us improve the game. We never collect anything personal.</small></span>
+            <span
+              >Share anonymous play stats<small
+                >Helps us improve the game. We never collect anything
+                personal.</small
+              ></span
+            >
             <input id="analytics-toggle" type="checkbox" checked />
           </label>
         </div>
@@ -306,7 +469,12 @@
         <h2 id="wt">Level clear!</h2>
         <div class="stars" id="st"></div>
         <p id="ws"></p>
-        <div class="daily-gift-result hid" id="daily-gift-result" role="status" aria-live="polite">
+        <div
+          class="daily-gift-result hid"
+          id="daily-gift-result"
+          role="status"
+          aria-live="polite"
+        >
           <img class="daily-gift-icon" src="icons/gift.png" alt="" />
           <div>
             <strong id="daily-gift-title">Gift Box earned!</strong>
@@ -333,7 +501,9 @@
           id="gift-reveal-dismiss"
           type="button"
           aria-label="Close gift reveal"
-        >×</button>
+        >
+          ×
+        </button>
         <div class="gift-reveal-stage" aria-hidden="true">
           <div class="gift-reveal-glow"></div>
           <div class="gift-reveal-surprise"></div>
@@ -346,21 +516,27 @@
         <div class="gift-reveal-rewards" role="status" aria-live="polite">
           <div class="gift-reveal-reward">
             <span class="gift-reveal-reward-icon" aria-hidden="true">◯</span>
-            <span><strong>+500 BC</strong><small>Added to your balance</small></span>
+            <span
+              ><strong>+500 BC</strong
+              ><small>Added to your balance</small></span
+            >
           </div>
           <div class="gift-reveal-reward hid" id="gift-reveal-extra">
             <span
               class="gift-reveal-reward-icon gift-reveal-extra-icon"
               id="gift-reveal-extra-icon"
               aria-hidden="true"
-            >●</span>
+              >●</span
+            >
             <span>
               <strong id="gift-reveal-extra-title"></strong>
               <small id="gift-reveal-extra-copy"></small>
             </span>
           </div>
         </div>
-        <button class="btn" id="gift-reveal-close" type="button">Collect reward</button>
+        <button class="btn" id="gift-reveal-close" type="button">
+          Collect reward
+        </button>
       </div>
     </div>
     <div class="modal hid" id="ovm">
@@ -383,14 +559,27 @@
       <section class="panel install-panel">
         <div class="install-icon" aria-hidden="true">↥</div>
         <h2 id="install-title">Install Bounce Reborn</h2>
-        <p>To have a better experience of the game, install it on your device.</p>
+        <p>
+          To have a better experience of the game, install it on your device.
+        </p>
         <div class="install-actions">
-          <button class="btn" id="install-confirm" type="button">Install game</button>
-          <button class="btn alt" id="install-later" type="button">Not now</button>
+          <button class="btn" id="install-confirm" type="button">
+            Install game
+          </button>
+          <button class="btn alt" id="install-later" type="button">
+            Not now
+          </button>
         </div>
       </section>
     </div>
-    <div class="mw hid" id="mwelcome" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mw-title">
+    <div
+      class="mw hid"
+      id="mwelcome"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mw-title"
+    >
       <div class="mw-inner">
         <header class="mw-brand">
           <span class="mw-logo" aria-hidden="true"></span>
@@ -398,31 +587,52 @@
           <p>Roll &middot; Bounce &middot; Spring</p>
         </header>
         <div class="mw-preview" aria-hidden="true">
-          <i class="mw-sun"></i><i class="mw-cloud c1"></i><i class="mw-cloud c2"></i>
-          <i class="mw-hills far"></i><i class="mw-hills near"></i>
-          <i class="mw-ring" style="--p:.2;--y:34%"></i>
-          <i class="mw-ring" style="--p:.69;--y:18%"></i>
-          <i class="mw-spike" style="--p:.69"></i>
-          <i class="mw-ring" style="--p:.88;--y:52%"></i>
+          <i class="mw-sun"></i><i class="mw-cloud c1"></i
+          ><i class="mw-cloud c2"></i> <i class="mw-hills far"></i
+          ><i class="mw-hills near"></i>
+          <i class="mw-ring" style="--p: 0.2; --y: 34%"></i>
+          <i class="mw-ring" style="--p: 0.69; --y: 18%"></i>
+          <i class="mw-spike" style="--p: 0.69"></i>
+          <i class="mw-ring" style="--p: 0.88; --y: 52%"></i>
           <i class="mw-ground"></i>
           <i class="mw-shadow"></i>
           <i class="mw-ball"></i>
         </div>
         <div class="mw-actions">
           <p class="mw-greet" id="mw-greet">30 worlds. Endless bounce.</p>
-          <button class="btn mw-play" id="mw-play" type="button">PLAY NOW</button>
-          <p class="mw-hint"><span class="mw-phone" aria-hidden="true"></span>Best played in landscape</p>
-          <p class="mw-tip hid" id="mw-tip">Tip: tap Share, then &ldquo;Add to Home Screen&rdquo; for full screen.</p>
+          <button class="btn mw-play" id="mw-play" type="button">
+            PLAY NOW
+          </button>
+          <p class="mw-hint">
+            <span class="mw-phone" aria-hidden="true"></span>Best played in
+            landscape
+          </p>
+          <p class="mw-tip hid" id="mw-tip">
+            Tip: tap Share, then &ldquo;Add to Home Screen&rdquo; for full
+            screen.
+          </p>
         </div>
       </div>
     </div>
-    <div class="rot hid" id="rotate" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="rot-title" aria-describedby="rot-msg">
+    <div
+      class="rot hid"
+      id="rotate"
+      tabindex="-1"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="rot-title"
+      aria-describedby="rot-msg"
+    >
       <div class="rot-card">
         <div class="rot-phone" aria-hidden="true"><i></i></div>
         <h2 id="rot-title">Rotate your device</h2>
         <p id="rot-msg">Bounce Reborn is played in landscape.</p>
-        <p class="rot-tip hid" id="rot-tip">Not rotating? Turn off Portrait Orientation Lock in Control Center.</p>
-        <button class="btn alt rot-alt" id="rotate-alt" type="button">Back to dashboard</button>
+        <p class="rot-tip hid" id="rot-tip">
+          Not rotating? Turn off Portrait Orientation Lock in Control Center.
+        </p>
+        <button class="btn alt rot-alt" id="rotate-alt" type="button">
+          Back to dashboard
+        </button>
       </div>
     </div>
     <script src="track.js"></script>
