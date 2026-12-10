@@ -1,8 +1,8 @@
-const CACHE = "bounce-reborn-v47";
+const CACHE = "bounce-reborn-v48";
 const CORE = [
   "./",
   "index.html",
-  "styles.css?v=33",
+  "styles.css?v=34",
   "app.js",
   "track.js",
   "update.js?v=2",
@@ -85,6 +85,9 @@ self.addEventListener("fetch", (e) => {
 
   // The backend and the admin portal must always go straight to the network
   if (/(^|\/)(api|admin)(\/|$)/.test(url.pathname)) return;
+
+  // Let the browser handle video range requests instead of caching partial responses.
+  if (req.destination === "video") return;
 
   // Pages: network first, fall back to the cached copy when offline
   if (req.mode === "navigate") {
