@@ -134,6 +134,11 @@
     save.u = save.u || 1;
   }
   normalizeEconomy();
+  function track(type, data) {
+    try {
+      if (window.BRTrack) window.BRTrack.event(type, data);
+    } catch (e) {}
+  }
   function grantOrSpend(key, amount, type, details) {
     var ledgerKey = "bc:" + key;
     if (save.eco.ledger.some(function (entry) {
@@ -199,6 +204,7 @@
     if (!alreadyAwarded && reward.giftBox) earnGiftBox("login-trail:" + date);
     persist();
     updateBalances();
+    track("login_claim", { day: day, streak: day });
     return { day:day, reward:reward };
   }
   function claimAchievement(id, title, reward) {
@@ -350,7 +356,7 @@
     { at:10, bc:400, label:"+400 BC", icon:"coin" },
     { at:13, power:"shield", qty:2, label:"Shield ×2", icon:"icons/shield.png" },
     { at:16, bc:500, giftBox:true, label:"+500 BC + Gift Box", icon:"icons/gift.png" },
-    { at:20, item:"ember", label:"Ember Trail" },
+    { at:20, item:"aqua", label:"Aqua Glass Ball" },
     { at:25, item:"gold", label:"Gold Rush Ball" },
     { at:30, item:"galaxy", label:"Galaxy Ball" }
   ];
@@ -447,10 +453,12 @@
     { id:"hunter-25", name:"Trophy Hunter", desc:"Claim 25 trophies", goal:25, bc:250, val:function () { return Object.keys(save.eco.trophies).length; } }
   ];
   function shopItems() {
-    return Math.max(0, save.eco.owned.length - 1);
+    return save.eco.owned.filter(function (id) {
+      return id !== "classic" && !!findCatalogItem(id);
+    }).length;
   }
   function findCatalogItem(id) {
-    var lists = [BALL_CATALOG], i, hit;
+    var lists = [BALL_CATALOG, PORTAL_CATALOG], i, hit;
     for (i = 0; i < lists.length; i++) {
       hit = lists[i].find(function (it) { return it.id === id; });
       if (hit) return hit;
@@ -493,6 +501,7 @@
     }
     persist();
     updateBalances();
+    track("journey_claim", { at: at });
     return note;
   }
   function claimTrophy(id) {
@@ -501,6 +510,7 @@
     save.eco.trophies[id] = Date.now();
     grantOrSpend("trophy:" + id, t.bc, "trophy", { id:id });
     persist();
+    track("trophy_claim", { id: id, bc: t.bc });
     return t.name + ": +" + t.bc + " BC";
   }
   function claimAllTrophies() {
@@ -656,6 +666,7 @@
     if (!box || box.unlockAt > Date.now()) return;
     if (!grantOrSpend("box:" + box.id, 500, "gift_box", { boxId:box.id })) return;
     save.stats.boxes++;
+    track("box_open", {});
     sfx("gift");
     vibrate([30, 40, 30, 40, 90]);
     var commons = BALL_CATALOG.filter(function (skin) { return skin.rarity === "Common"; });
@@ -747,6 +758,7 @@
         return;
       }
       save.eco.power[pack.charges] += pack.quantity;
+      track("purchase", { item: id, cat: "power", price: 4000 });
       sfx("buy");
       persist();
       $("shop-message").textContent = pack.quantity + " " + (id === "torch" ? "Streetlight" : "Shield") + " charges added.";
@@ -781,6 +793,7 @@
     save.eco.owned.push(id);
     save.eco.equipped[category] = id;
     persist();
+    track("purchase", { item: id, cat: category, price: item.price });
     sfx("buy");
     $("shop-message").textContent = item.name + " purchased and equipped.";
     renderShop();
@@ -799,6 +812,171 @@
     } catch (e) {}
   }
   addEventListener("orientationchange", lockLandscape);
+
+  /* ---------- Mobile entry + orientation ----------
+     Touch devices get a welcome screen and gameplay needs landscape. The dashboard, shop,
+     Trophy Room and Login Trail still work in portrait. Orientation lock is never assumed to
+     work: if landscape cannot be established a rotate-device overlay is shown instead. */
+  var orient = { grace: false, timer: 0, mode: "", portraitOK: false, bound: false };
+  function isCoarse() {
+    return matchMedia("(pointer:coarse)").matches;
+  }
+  function isPortraitNow() {
+    return matchMedia("(orientation: portrait)").matches;
+  }
+  function isStandalone() {
+    return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  }
+  function isIOS() {
+    return (
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    );
+  }
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  // Only the top overlay is interactive; everything behind it is made inert.
+  function refreshInert() {
+    var rotateOpen = !$("rotate").classList.contains("hid"),
+      welcomeOpen = !$("mwelcome").classList.contains("hid"),
+      top = rotateOpen ? "rotate" : welcomeOpen ? "mwelcome" : "";
+    document.querySelectorAll(".modal, #ctl, #js, #tj, #mwelcome").forEach(function (el) {
+      if (top && el.id !== top) el.setAttribute("inert", "");
+      else el.removeAttribute("inert");
+    });
+  }
+  // Try fullscreen, then lock to landscape. Resolves true only if the screen ends up landscape.
+  // Must be called from inside a tap/click handler (browsers require a user gesture).
+  function enterLandscapeMode() {
+    var steps = Promise.resolve();
+    try {
+      var el = document.documentElement,
+        rf = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!fsElement() && !isStandalone() && rf) {
+        var r = rf.call(el, { navigationUI: "hide" });
+        if (r && r.catch) steps = r.catch(function () {});
+      }
+    } catch (e) {}
+    return steps
+      .then(function () {
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === "function")
+            return screen.orientation.lock("landscape").then(
+              function () { return true; },
+              function () { return false; },
+            );
+        } catch (e) {}
+        return false;
+      })
+      .then(function (locked) {
+        return new Promise(function (resolve) {
+          // give the browser a moment to rotate the viewport after a successful lock
+          setTimeout(function () { resolve(!isPortraitNow()); }, locked ? 350 : 0);
+        });
+      });
+  }
+  // Runs enterLandscapeMode() and holds the orientation check until it has settled.
+  function beginLandscapeAttempt(done) {
+    clearTimeout(orient.timer);
+    orient.grace = true;
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(orient.timer);
+      orient.grace = false;
+      if (done) done();
+      else syncOrientation();
+    }
+    orient.timer = setTimeout(finish, 1800); // safety net if the browser never answers
+    enterLandscapeMode().then(finish, finish);
+  }
+  function showRotate(mode) {
+    orient.mode = mode;
+    $("rot-msg").textContent =
+      mode === "level"
+        ? "Bounce Reborn is played in landscape. Rotate your device to get back to your run."
+        : "Bounce Reborn plays best in landscape. Rotate your device for the full experience.";
+    $("rotate-alt").textContent = mode === "level" ? "Back to dashboard" : "Continue in portrait";
+    $("rot-tip").classList.toggle("hid", !isIOS());
+    var r = $("rotate"),
+      wasHidden = r.classList.contains("hid");
+    r.classList.remove("hid");
+    refreshInert();
+    if (wasHidden) {
+      try { $("rotate").focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+  function hideRotate() {
+    orient.mode = "";
+    if ($("rotate").classList.contains("hid")) return;
+    $("rotate").classList.add("hid");
+    refreshInert();
+  }
+  // Idempotent: safe to call from resize, orientation and visibility events.
+  function syncOrientation() {
+    if (orient.grace) return;
+    if (!(isCoarse() && isPortraitNow())) {
+      hideRotate();
+      return;
+    }
+    if (S === "play") {
+      S = "pause"; // pause the run; the normal Paused menu waits underneath the overlay
+      show("psm");
+      showRotate("level");
+    } else if (S === "pause") {
+      showRotate("level");
+    }
+  }
+  function openWelcome() {
+    var name = save.playerName && save.playerName !== "Player" ? save.playerName : "";
+    $("mw-greet").textContent = name ? "Welcome back, " + name + "!" : "30 worlds. Endless bounce.";
+    $("mw-tip").classList.toggle("hid", !(isIOS() && !isStandalone()));
+    $("mwelcome").classList.remove("hid", "leaving");
+    refreshInert();
+    try { $("mwelcome").focus({ preventScroll: true }); } catch (e) {}
+  }
+  function playNow() {
+    try { sessionStorage.setItem("brWelcomed", "1"); } catch (e) {}
+    ac(); // unlocks audio inside this tap
+    beginLandscapeAttempt(function () {
+      if (isCoarse() && isPortraitNow() && !orient.portraitOK) showRotate("entry");
+    });
+    var w = $("mwelcome");
+    w.classList.add("leaving");
+    setTimeout(function () {
+      w.classList.add("hid");
+      w.classList.remove("leaving");
+      refreshInert();
+    }, 320);
+  }
+  function rotateAlt() {
+    if (orient.mode === "level") {
+      hideRotate();
+      menu(); // leave the paused level; the dashboard works in portrait
+    } else {
+      orient.portraitOK = true; // the player chose to browse the dashboard in portrait
+      hideRotate();
+    }
+  }
+  function initMobileEntry() {
+    if (!orient.bound) {
+      orient.bound = true;
+      var mq = matchMedia("(orientation: portrait)");
+      if (mq.addEventListener) mq.addEventListener("change", syncOrientation);
+      else if (mq.addListener) mq.addListener(syncOrientation);
+      addEventListener("resize", syncOrientation);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) syncOrientation();
+      });
+      $("mw-play").onclick = playNow;
+      $("rotate-alt").onclick = rotateAlt;
+    }
+    if (!isCoarse()) return; // desktop: nothing changes
+    try { if (sessionStorage.getItem("brWelcomed") === "1") return; } catch (e) {}
+    openWelcome();
+  }
   var AUD = null,
     MUS = { track: "" };
   function ac() {
@@ -1830,6 +2008,7 @@
   function start(n, fresh, challenge) {
     ac();
     lockLandscape();
+    if (isCoarse() && isPortraitNow() && !orient.grace) beginLandscapeAttempt();
     var sc = G && !fresh ? G.score : 0,
       lv = G && !fresh ? G.lives : 3;
     dailyMode = !!challenge;
@@ -1837,6 +2016,7 @@
     dailySeed = challenge ? challenge.seed : null;
     if (challenge) n = challenge.level;
     lvN = n;
+    if (!challenge) track("level_start", { l: n });
     gen(n, dailyMode ? dailySeed : undefined);
     dailyObjective = challenge ? prepareDailyObjective(challenge) : null;
     G = {
@@ -1879,9 +2059,12 @@
       });
     $("rt").textContent = dailyMode ? "Retry challenge" : "Try again";
     keys.ax = 0;
+    syncOrientation(); // portrait on a touch device: pause behind the rotate overlay (waits while a landscape attempt settles)
   }
   function menu() {
+    if (orient.mode === "level") hideRotate();
     lockLandscape();
+    if ((S === "play" || S === "pause") && !dailyMode) track("level_quit", { l: lvN });
     S = "menu";
     hud(false);
     dailyMode = false;
@@ -1941,6 +2124,10 @@
       S = "pause";
       show("psm");
     } else if (S === "pause") {
+      if (isCoarse() && isPortraitNow()) {
+        showRotate("level");
+        return;
+      }
       S = "play";
       show(null);
     }
@@ -2119,6 +2306,7 @@
     save.playerName = name;
     persist();
     updateDashboard();
+    if (window.BRTrack) window.BRTrack.flush();
     show("stm");
     maybeOpenLoginTrail();
   });
@@ -2138,6 +2326,7 @@
     $("effects-volume").value = save.audio.effects;
     $("music-volume-value").value = save.audio.music + "%";
     $("effects-volume-value").value = save.audio.effects + "%";
+    $("analytics-toggle").checked = !window.BRTrack || window.BRTrack.enabled();
     show("stgm");
   }
   $("menu-settings").onclick = function () {
@@ -2376,6 +2565,7 @@
     G.deaths++;
     save.stats.deaths++;
     persist();
+    if (!dailyMode) track("level_death", { l: lvN, x: B.x });
     burst(B.x, B.y, 24, "#ff4d4d");
     beep(260, 0.4, "sawtooth", 0.08, 50);
     if (
@@ -2422,6 +2612,8 @@
       bonus = Math.max(0, Math.floor((par * 1.5 - G.t) * 10)) + st * 100;
     G.score += bonus;
     G.lives = Math.min(5, G.lives + 1);
+    if (dailyMode) track("daily_complete", {});
+    else track("level_win", { l: lvN, st: st, t: G.t, d: G.deaths, r: G.rings });
     if (dailyMode) {
       save.daily[dailyDate] = Math.max(
         Number(save.daily[dailyDate]) || 0,
@@ -4862,8 +5054,39 @@
     draw();
     requestAnimationFrame(loop);
   }
+  function trackProfile() {
+    var w = worldsCleared();
+    return {
+      name: save.playerName,
+      worlds: w,
+      stars: totalStars(),
+      rings: save.stats.rings,
+      kills: save.stats.kills,
+      deaths: save.stats.deaths,
+      wins: save.stats.wins,
+      flawless: save.stats.flawless,
+      boxes: save.stats.boxes,
+      trophies: Object.keys(save.eco.trophies).length,
+      journey: Object.keys(save.eco.journey).length,
+      daily: dailiesDone(),
+      balance: save.eco.balance,
+      spent: save.stats.spent,
+      streak: save.eco.loginStreak,
+      best: save.stats.bestStreak,
+      rank: rankIndex(w),
+      owned: shopItems(),
+    };
+  }
+  if (window.BRTrack) {
+    window.BRTrack.setProfile(trackProfile);
+    window.BRTrack.setPlaying(function () { return S === "play"; });
+  }
+  $("analytics-toggle").addEventListener("change", function (e) {
+    if (window.BRTrack) window.BRTrack.setEnabled(e.target.checked);
+  });
   menu();
   requestAnimationFrame(loop);
+  initMobileEntry();
 
   function setK(k, v) {
     if (k === "a" || k === "ArrowLeft") keys.l = v;

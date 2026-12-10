@@ -1,9 +1,10 @@
-const CACHE = "bounce-reborn-v45";
+const CACHE = "bounce-reborn-v47";
 const CORE = [
   "./",
   "index.html",
-  "styles.css?v=32",
+  "styles.css?v=33",
   "app.js",
+  "track.js",
   "update.js?v=2",
   "manifest.webmanifest",
   "icons/icon-192.png",
@@ -81,6 +82,9 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+
+  // The backend and the admin portal must always go straight to the network
+  if (/(^|\/)(api|admin)(\/|$)/.test(url.pathname)) return;
 
   // Pages: network first, fall back to the cached copy when offline
   if (req.mode === "navigate") {

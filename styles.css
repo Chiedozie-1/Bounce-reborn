@@ -3186,3 +3186,521 @@ button.player-card:focus-visible,
 .tr-toolbar .tr-all {
   margin-bottom: 0;
 }
+
+/* ---- Analytics switch + note ---- */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.toggle-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.toggle-row input {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--acc2);
+  cursor: pointer;
+}
+.welcome-note {
+  margin-top: 4px;
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.volume-setting label.toggle-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.volume-setting label.toggle-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.volume-setting label.toggle-row input {
+  flex: 0 0 24px;
+  margin: 0;
+}
+
+/* =====================================================================
+   Mobile entry: welcome screen + rotate-device overlay
+   ===================================================================== */
+.mw {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background:
+    radial-gradient(90% 55% at 50% -5%, rgba(77, 141, 255, 0.35), transparent 70%),
+    radial-gradient(70% 45% at 85% 100%, rgba(255, 77, 77, 0.2), transparent 70%),
+    #0d1226;
+  overflow-y: auto;
+  animation: mwFade 0.4s ease-out;
+  transition: opacity 0.3s ease;
+}
+.mw.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes mwFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mw-inner {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  display: grid;
+  gap: 20px;
+  justify-items: center;
+  text-align: center;
+}
+.mw-brand {
+  display: grid;
+  justify-items: center;
+}
+.mw-logo {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ff796c 46%, #9a242d);
+  box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.3), 0 8px 26px rgba(255, 77, 77, 0.35);
+  animation: mwLogo 1.3s ease-in-out infinite;
+}
+@keyframes mwLogo {
+  0%, 100% { transform: translateY(0) scale(1.1, 0.9); }
+  50% { transform: translateY(-16px) scale(0.96, 1.05); }
+}
+.mw-brand h1 {
+  margin: 12px 0 4px;
+  color: #fff;
+  font-size: clamp(36px, 12vw, 56px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+.mw-brand h1 span {
+  color: var(--acc);
+  text-shadow: 0 4px 0 #8f232c;
+}
+.mw-brand p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* animated game preview (pure CSS) */
+.mw-preview {
+  --run: 3.2s;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, #3f78d8 0%, #8cc4ff 62%, #cfeaff 100%);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5), 0 0 0 6px rgba(255, 255, 255, 0.04);
+  isolation: isolate;
+}
+.mw-preview i {
+  position: absolute;
+  display: block;
+}
+.mw-sun {
+  right: 9%;
+  top: 9%;
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe9a0;
+  box-shadow: 0 0 0 8px rgba(255, 233, 160, 0.3), 0 0 40px rgba(255, 233, 160, 0.9);
+}
+.mw-cloud {
+  top: 12%;
+  width: 20%;
+  height: 8%;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 14px -8px 0 -2px rgba(255, 255, 255, 0.85), 30px 2px 0 -4px rgba(255, 255, 255, 0.85);
+  animation: mwCloud 16s linear infinite;
+}
+.mw-cloud.c2 {
+  top: 26%;
+  width: 14%;
+  opacity: 0.7;
+  animation-duration: 24s;
+  animation-delay: -9s;
+}
+@keyframes mwCloud {
+  from { left: 108%; }
+  to { left: -34%; }
+}
+.mw-hills {
+  left: -5%;
+  right: -5%;
+  bottom: 21%;
+  height: 34%;
+  border-radius: 60% 60% 0 0 / 100% 100% 0 0;
+}
+.mw-hills.far {
+  background: #4aa66a;
+  opacity: 0.75;
+  transform: translateX(-12%) scaleY(1.15);
+}
+.mw-hills.near {
+  background: #2f8f55;
+  height: 24%;
+  transform: translateX(16%);
+}
+.mw-ground {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #62d65c 0 20%, #7a5a3c 20% 100%);
+  border-top: 3px solid #3d9a3d;
+}
+.mw-ground::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 3%, transparent 3% 6.25%);
+  animation: mwGround var(--run) linear infinite;
+}
+@keyframes mwGround {
+  to { transform: translateX(-50%); }
+}
+.mw-ring,
+.mw-spike {
+  animation: mwRun var(--run) linear infinite;
+  animation-delay: calc((var(--p) - 0.69) * var(--run));
+}
+@keyframes mwRun {
+  from { left: 112%; }
+  to { left: -14%; }
+}
+.mw-ring {
+  top: var(--y);
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0.5em solid #ffd23f;
+  font-size: 1.3vw;
+  box-shadow: 0 0 14px rgba(255, 210, 63, 0.85), inset 0 0 6px rgba(255, 255, 255, 0.6);
+}
+.mw-spike {
+  bottom: 21%;
+  width: 10%;
+  aspect-ratio: 2.2 / 1;
+  background: linear-gradient(135deg, #f3f6ff, #8794b7);
+  clip-path: polygon(0 100%, 16.6% 8%, 33.3% 100%, 50% 8%, 66.6% 100%, 83.3% 8%, 100% 100%);
+}
+.mw-ball {
+  left: 24.5%;
+  bottom: 21%;
+  width: 15%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ff796c 46%, #9a242d);
+  box-shadow: inset 0 -5px 8px rgba(0, 0, 0, 0.3);
+  transform-origin: 50% 100%;
+  animation: mwBounce var(--run) ease-in-out infinite;
+  z-index: 2;
+}
+.mw-shadow {
+  left: 24.5%;
+  bottom: 19.5%;
+  width: 15%;
+  height: 3%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  filter: blur(2px);
+  animation: mwShadow var(--run) ease-in-out infinite;
+}
+@keyframes mwBounce {
+  0%, 8% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(0) scale(1.14, 0.86); }
+  20% { transform: translateY(-120%) scale(0.95, 1.07); }
+  28% { transform: translateY(0) scale(1.15, 0.85); }
+  33%, 52% { transform: translateY(0) scale(1, 1); }
+  57% { transform: translateY(0) scale(1.15, 0.85); }
+  69% { transform: translateY(-250%) scale(0.94, 1.1); }
+  82% { transform: translateY(0) scale(1.17, 0.83); }
+  88%, 100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes mwShadow {
+  0%, 8%, 28%, 33%, 52%, 82%, 88%, 100% { transform: scale(1); opacity: 0.35; }
+  20% { transform: scale(0.65); opacity: 0.18; }
+  69% { transform: scale(0.45); opacity: 0.12; }
+}
+.mw-ring {
+  animation: mwRun var(--run) linear infinite, mwSpin 1.4s ease-in-out infinite;
+  animation-delay: calc((var(--p) - 0.69) * var(--run)), 0s;
+}
+@keyframes mwSpin {
+  0%, 100% { scale: 1 1; }
+  50% { scale: 0.4 1; }
+}
+
+.mw-actions {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: 100%;
+}
+.mw-greet {
+  margin: 0;
+  color: #dfe7ff;
+  font-size: 16px;
+  font-weight: 600;
+  min-height: 1.3em;
+}
+.mw-play {
+  width: 100%;
+  max-width: 360px;
+  min-height: 58px;
+  padding: 14px 24px;
+  border-radius: 18px;
+  font-size: clamp(22px, 6.4vw, 28px);
+  letter-spacing: 0.1em;
+  box-shadow: 0 6px 0 #a82a2a, 0 12px 34px rgba(255, 77, 77, 0.4);
+  animation: mwPulse 1.9s ease-in-out infinite;
+  touch-action: manipulation;
+}
+.mw-play:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #a82a2a, 0 6px 18px rgba(255, 77, 77, 0.35);
+  animation: none;
+}
+.mw-play:focus-visible,
+.rot-alt:focus-visible {
+  outline: 3px solid var(--acc2);
+  outline-offset: 3px;
+}
+@keyframes mwPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+.mw-hint,
+.mw-tip {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.mw-tip {
+  font-size: 12px;
+  opacity: 0.7;
+  text-align: center;
+}
+.mw-phone {
+  display: inline-block;
+  width: 11px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  animation: mwTurn 3.2s ease-in-out infinite;
+}
+@keyframes mwTurn {
+  0%, 20% { transform: rotate(0); }
+  50%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+
+/* already in landscape (or a short screen): two columns */
+@media (orientation: landscape) and (max-height: 600px) {
+  .mw-inner {
+    max-width: 900px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas: "brand preview" "actions preview";
+    align-items: center;
+    justify-items: start;
+    column-gap: 30px;
+    row-gap: 14px;
+    text-align: left;
+  }
+  .mw-brand {
+    grid-area: brand;
+    justify-items: start;
+  }
+  .mw-brand h1 {
+    font-size: clamp(30px, 6.5vh, 46px);
+  }
+  .mw-logo {
+    width: 48px;
+    height: 48px;
+  }
+  .mw-preview {
+    grid-area: preview;
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+  }
+  .mw-actions {
+    grid-area: actions;
+    justify-items: start;
+  }
+  .mw-play {
+    max-width: 320px;
+  }
+  .mw-hint {
+    display: none;
+  }
+}
+
+/* rotate-device overlay */
+.rot {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(77, 141, 255, 0.3), transparent 70%),
+    rgba(8, 11, 26, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+  overflow-y: auto;
+  animation: mwFade 0.25s ease-out;
+}
+.rot-card {
+  max-width: 380px;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+.rot-card h2 {
+  margin: 8px 0 0;
+  font-size: 28px;
+}
+.rot-card p {
+  margin: 0;
+  color: #cdd8f6;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.rot-tip {
+  font-size: 13px !important;
+  color: var(--mut) !important;
+}
+.rot-alt {
+  margin-top: 8px;
+  font-size: 17px;
+  padding: 11px 26px;
+  min-height: 48px;
+}
+.rot-phone {
+  position: relative;
+  width: 70px;
+  height: 120px;
+  border: 5px solid #dfe7ff;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #3f78d8, #9ccfff);
+  box-shadow: 0 0 34px rgba(77, 141, 255, 0.45);
+  animation: rotPhone 2.8s ease-in-out infinite;
+  overflow: hidden;
+}
+.rot-phone::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 18px;
+  height: 4px;
+  margin-left: -9px;
+  border-radius: 4px;
+  background: rgba(8, 11, 26, 0.55);
+}
+.rot-phone i {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ff796c 46%, #9a242d);
+  animation: rotBall 0.9s ease-in-out infinite alternate;
+}
+@keyframes rotPhone {
+  0%, 12% { transform: rotate(0deg); }
+  45%, 82% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes rotBall {
+  to { transform: translateY(-26px); }
+}
+
+/* portrait dashboard: never let content become unreachable on very short screens */
+@media (orientation: portrait) {
+  .modal#stm {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw,
+  .rot,
+  .mw-logo,
+  .mw-cloud,
+  .mw-ground::after,
+  .mw-ring,
+  .mw-spike,
+  .mw-ball,
+  .mw-shadow,
+  .mw-play,
+  .mw-phone,
+  .rot-phone,
+  .rot-phone i {
+    animation: none !important;
+  }
+  .mw-ring { left: 60%; }
+  .mw-spike { left: 52%; }
+  .mw-ball { transform: none; }
+}
+
+/* short portrait phones: keep PLAY NOW above the fold */
+@media (orientation: portrait) and (max-height: 620px) {
+  .mw-inner { gap: 12px; }
+  .mw-logo { width: 44px; height: 44px; }
+  .mw-brand h1 { margin: 8px 0 2px; font-size: clamp(30px, 9.5vw, 42px); }
+  .mw-brand p { display: none; }
+  .mw-preview { aspect-ratio: 16 / 8; }
+  .mw-actions { gap: 8px; }
+  .mw-play { min-height: 52px; padding: 11px 20px; }
+}
+
+.mw:focus,
+.rot:focus {
+  outline: none;
+}

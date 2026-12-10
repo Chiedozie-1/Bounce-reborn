@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Bounce Reborn · Admin</title>
+<style>
+  :root {
+    --bg: #0d1226; --panel: #151c38; --panel2: #1b2447; --line: rgba(255,255,255,.1);
+    --fg: #f1f4ff; --mut: #9aa6cf; --acc: #ff4d4d; --gold: #ffd23f; --blue: #4d8dff; --green: #3ee08f; --red: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  h1, h2, h3 { margin: 0; }
+  .hid { display: none !important; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px; }
+
+  /* login */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .login-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: grid; gap: 14px; }
+  .login-card h1 { font-size: 24px; }
+  .login-card p { margin: 0; color: var(--mut); }
+  input[type=password], input[type=search], select {
+    width: 100%; background: #0d1330; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
+  }
+  .btn { background: var(--acc); border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 700; cursor: pointer; }
+  .btn.alt { background: var(--panel2); border: 1px solid var(--line); }
+  .btn.small { padding: 7px 12px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--red); min-height: 20px; margin: 0; font-size: 14px; }
+
+  /* header + tabs */
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  header h1 { font-size: 22px; }
+  header h1 span { color: var(--acc); }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tools select { width: auto; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  nav button { background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 9px 16px; cursor: pointer; color: var(--mut); font-weight: 700; }
+  nav button.on { background: var(--panel2); border-color: var(--line); color: var(--fg); }
+  .stamp { color: var(--mut); font-size: 12px; }
+
+  /* cards */
+  .grid { display: grid; gap: 12px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .kpi small { display: block; color: var(--mut); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .kpi strong { display: block; font-size: 28px; margin-top: 2px; }
+  .kpi em { display: block; font-style: normal; color: var(--mut); font-size: 12px; margin-top: 2px; }
+  .kpi.good strong { color: var(--green); } .kpi.warn strong { color: var(--gold); } .kpi.bad strong { color: var(--red); }
+  .two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+  .card h2 { font-size: 16px; margin-bottom: 2px; }
+  .card .sub { color: var(--mut); font-size: 13px; margin: 0 0 12px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--mut); margin-bottom: 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* tables */
+  .tbl { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--mut); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; cursor: default; }
+  th.sort { cursor: pointer; } th.sort:hover { color: var(--fg); }
+  td.r, th.r { text-align: right; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: rgba(255,255,255,.04); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+  .b-green { background: rgba(62,224,143,.15); color: var(--green); }
+  .b-gold { background: rgba(255,210,63,.15); color: var(--gold); }
+  .b-red { background: rgba(255,107,107,.17); color: var(--red); }
+  .b-gray { background: rgba(255,255,255,.08); color: var(--mut); }
+  .empty { color: var(--mut); padding: 18px 4px; text-align: center; }
+
+  /* bars */
+  .hbar { display: grid; grid-template-columns: minmax(90px, 170px) 1fr auto; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
+  .hbar .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar .track { background: rgba(255,255,255,.07); border-radius: 6px; height: 14px; overflow: hidden; }
+  .hbar .fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--blue), #7fb0ff); }
+  .hbar .val { color: var(--mut); font-variant-numeric: tabular-nums; min-width: 70px; text-align: right; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--mut); font-size: 11px; }
+
+  /* cohort heat */
+  .heat td { text-align: center; padding: 7px 6px; font-variant-numeric: tabular-nums; }
+  .heat td.n { color: var(--mut); text-align: left; }
+
+  /* modal */
+  #modal { position: fixed; inset: 0; background: rgba(5,8,20,.75); display: grid; place-items: center; padding: 16px; z-index: 10; }
+  .sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; width: 100%; max-width: 860px; max-height: 90vh; overflow: auto; padding: 20px; }
+  .sheet-head { display: flex; justify-content: space-between; gap: 10px; align-items: start; margin-bottom: 12px; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 16px; }
+  .kv div { background: var(--panel2); border-radius: 10px; padding: 8px 10px; }
+  .kv small { display: block; color: var(--mut); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; color: var(--mut); font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .row input[type=search] { max-width: 280px; } .row select { max-width: 190px; }
+  .note { color: var(--mut); font-size: 12px; margin-top: 10px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } .wrap { padding: 12px; } .kpi strong { font-size: 24px; } }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form class="login-card" id="login-form">
+    <h1>Bounce <span style="color:var(--acc)">Reborn</span> · Admin</h1>
+    <p>Enter the admin password you set in Vercel.</p>
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password" required />
+    <p class="err" id="login-err" role="alert"></p>
+    <button class="btn" type="submit" id="login-btn">Sign in</button>
+  </form>
+</div>
+
+<div id="app" class="wrap hid">
+  <header>
+    <h1>Bounce <span>Reborn</span> · Admin</h1>
+    <div class="tools">
+      <span class="stamp" id="stamp"></span>
+      <select id="range" aria-label="Date range">
+        <option value="7">Last 7 days</option>
+        <option value="14">Last 14 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <button class="btn alt small" id="refresh">Refresh</button>
+      <select id="export" aria-label="Download data">
+        <option value="">Download CSV…</option>
+        <option value="players">All players</option>
+        <option value="sessions">All sessions</option>
+        <option value="events">All events</option>
+      </select>
+      <button class="btn alt small" id="logout">Sign out</button>
+    </div>
+  </header>
+  <nav id="tabs">
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="levels">Levels</button>
+    <button data-tab="players">Players</button>
+    <button data-tab="features">Rewards &amp; economy</button>
+    <button data-tab="devices">Devices &amp; health</button>
+  </nav>
+  <main id="view"></main>
+</div>
+
+<div id="modal" class="hid"><div class="sheet" id="sheet"></div></div>
+
+<script>
+"use strict";
+var RANKS = ["Copper · Rookie", "Bronze · Veteran I", "Silver · Veteran II", "Gold · Master I", "Platinum · Master II", "Emerald · Master III", "Diamond · Grandmaster"];
+var $ = function (id) { return document.getElementById(id); };
+var state = { tab: "overview", days: 30, data: null, pq: "", psort: "last_seen_at", pdir: "desc", ppage: 1, level: null };
+
+/* ---------- helpers ---------- */
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function n(v) { return v == null ? "–" : Number(v).toLocaleString("en-US"); }
+function pct(v) { return v == null ? "–" : Number(v).toFixed(1) + "%"; }
+function dur(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (sec < 60) return sec + "s";
+  var m = Math.floor(sec / 60), h = Math.floor(m / 60);
+  if (h >= 1) return h + "h " + (m % 60) + "m";
+  return m + "m " + (sec % 60) + "s";
+}
+function ago(iso) {
+  var s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " d ago";
+}
+function short(day) { return String(day).slice(5); }
+function kpi(label, value, sub, cls) {
+  return '<div class="kpi ' + (cls || "") + '"><small>' + esc(label) + "</small><strong>" + value + "</strong>" + (sub ? "<em>" + esc(sub) + "</em>" : "") + "</div>";
+}
+function api(path) {
+  return fetch("/api/admin/" + path, { credentials: "same-origin" }).then(function (r) {
+    if (r.status === 401) { showLogin(); throw new Error("auth"); }
+    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || "Request failed (" + r.status + ")"); });
+    return r.json();
+  });
+}
+function hbars(rows, labelKey, valueKey, opts) {
+  opts = opts || {};
+  if (!rows || !rows.length) return '<div class="empty">No data yet</div>';
+  var max = Math.max.apply(null, rows.map(function (r) { return Number(r[valueKey]) || 0; })) || 1;
+  var total = rows.reduce(function (t, r) { return t + (Number(r[valueKey]) || 0); }, 0) || 1;
+  return rows.map(function (r) {
+    var v = Number(r[valueKey]) || 0;
+    var label = opts.fmt ? opts.fmt(r[labelKey]) : r[labelKey];
+    return '<div class="hbar"><span class="lab" title="' + esc(label) + '">' + esc(label) + '</span><span class="track"><span class="fill" style="display:block;width:' +
+      Math.max(2, (v / max) * 100) + "%" + (opts.color ? ";background:" + opts.color : "") + '"></span></span><span class="val">' + n(v) +
+      (opts.share ? " · " + Math.round((v / total) * 100) + "%" : "") + "</span></div>";
+  }).join("");
+}
+
+/* tiny SVG chart: bars and/or lines over days */
+function chart(days, series, opts) {
+  opts = opts || {};
+  var W = 640, H = 220, L = 38, R = 8, T = 10, B = 24, cw = W - L - R, ch = H - T - B;
+  var max = 1;
+  series.forEach(function (s) { days.forEach(function (d) { max = Math.max(max, Number(d[s.key]) || 0); }); });
+  var step = Math.pow(10, Math.floor(Math.log10(max)));
+  var top = Math.ceil(max / step) * step; if (top / step < 2) top = step * 2; if (top < 4) top = 4;
+  var x = function (i) { return L + (days.length === 1 ? cw / 2 : (i + 0.5) * (cw / days.length)); };
+  var y = function (v) { return T + ch - (v / top) * ch; };
+  var out = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(opts.label || "chart") + '">';
+  for (var g = 0; g <= 4; g++) {
+    var gv = (top / 4) * g, gy = y(gv);
+    out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.08)"/><text x="' + (L - 6) + '" y="' + (gy + 4) + '" text-anchor="end">' + (opts.dec ? gv.toFixed(1) : Math.round(gv)) + "</text>";
+  }
+  var bw = Math.max(2, (cw / days.length) * 0.62);
+  series.forEach(function (s) {
+    if (s.type === "bar") {
+      days.forEach(function (d, i) {
+        var v = Number(d[s.key]) || 0, h = (v / top) * ch;
+        out += '<rect x="' + (x(i) - bw / 2) + '" y="' + (T + ch - h) + '" width="' + bw + '" height="' + Math.max(0, h) + '" rx="2" fill="' + s.color + '"><title>' + esc(d.day + " · " + s.label + ": " + v) + "</title></rect>";
+      });
+    } else {
+      var pts = days.map(function (d, i) { return x(i) + "," + y(Number(d[s.key]) || 0); }).join(" ");
+      out += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.5" stroke-linejoin="round" points="' + pts + '"/>';
+      days.forEach(function (d, i) {
+        out += '<circle cx="' + x(i) + '" cy="' + y(Number(d[s.key]) || 0) + '" r="3" fill="' + s.color + '"><title>' + esc(d.day + " · " + s.label + ": " + (Number(d[s.key]) || 0)) + "</title></circle>";
+      });
+    }
+  });
+  var every = Math.ceil(days.length / 8);
+  days.forEach(function (d, i) { var last = days.length - 1; if ((i % every === 0 && last - i >= Math.ceil(every / 2)) || i === last) out += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(short(d.day)) + "</text>"; });
+  return out + "</svg>";
+}
+function legend(items) {
+  return '<div class="legend">' + items.map(function (i) { return '<span><i style="background:' + i[1] + '"></i>' + esc(i[0]) + "</span>"; }).join("") + "</div>";
+}
+
+/* ---------- login ---------- */
+function showLogin() { $("app").classList.add("hid"); $("login").classList.remove("hid"); $("pw").focus(); }
+function showApp() { $("login").classList.add("hid"); $("app").classList.remove("hid"); }
+$("login-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  $("login-err").textContent = ""; $("login-btn").disabled = true;
+  fetch("/api/admin/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("pw").value }) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (res) {
+      $("login-btn").disabled = false;
+      if (!res.ok) { $("login-err").textContent = res.j.error || "Could not sign in"; return; }
+      $("pw").value = ""; showApp(); load();
+    }).catch(function () { $("login-btn").disabled = false; $("login-err").textContent = "Could not reach the server"; });
+});
+$("logout").onclick = function () { fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).then(showLogin); };
+
+/* ---------- load + route ---------- */
+function load() {
+  $("view").innerHTML = '<div class="empty">Loading…</div>';
+  api("overview?days=" + state.days).then(function (d) {
+    state.data = d;
+    $("stamp").textContent = "Updated " + new Date(d.generated_at).toLocaleTimeString();
+    render();
+  }).catch(function (e) { if (e.message !== "auth") $("view").innerHTML = '<div class="card"><h2>Could not load data</h2><p class="sub">' + esc(e.message) + "</p></div>"; });
+}
+function render() {
+  var d = state.data; if (!d) return;
+  document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === state.tab); });
+  var views = { overview: vOverview, levels: vLevels, players: vPlayers, features: vFeatures, devices: vDevices };
+  $("view").innerHTML = views[state.tab](d);
+  if (state.tab === "players") loadPlayers();
+  if (state.tab === "levels") bindLevels();
+}
+$("tabs").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { state.tab = b.dataset.tab; render(); } });
+$("range").onchange = function () { state.days = Number(this.value); load(); };
+$("refresh").onclick = load;
+$("export").onchange = function () { if (this.value) location.href = "/api/admin/export?table=" + this.value; this.value = ""; };
+
+/* ---------- overview ---------- */
+function vOverview(d) {
+  var t = d.totals, a = d.active, s = d.session, r = d.retention || {};
+  var stick = a.mau > 0 ? (100 * a.dau / a.mau) : null;
+  var d1 = r.d1 && r.d1.pct, d7 = r.d7 && r.d7.pct, d30 = r.d30 && r.d30.pct;
+  var h = '<div class="grid kpis">' +
+    kpi("Total players", n(t.players), n(t.named) + " entered a name") +
+    kpi("New today", n(t.new_today), n(t.new_7d) + " in the last 7 days") +
+    kpi("Online now", n(t.online_now), "active in the last 5 min", t.online_now > 0 ? "good" : "") +
+    kpi("Players today (DAU)", n(a.dau), "yesterday: " + n(a.dau_yesterday)) +
+    kpi("Weekly players (WAU)", n(a.wau), "last 7 days") +
+    kpi("Monthly players (MAU)", n(a.mau), "last 30 days") +
+    kpi("Stickiness", pct(stick), "DAU ÷ MAU (20%+ is strong)", stick == null ? "" : stick >= 20 ? "good" : stick >= 10 ? "warn" : "bad") +
+    kpi("Avg session length", dur(s.avg_seconds), "median " + dur(s.median_seconds) + " · top 10% " + dur(s.p90_seconds)) +
+    kpi("Play time / player / day", n(d.avg_daily_minutes) + " min", "average on days they play") +
+    kpi("Total play per player", n(t.avg_play_minutes) + " min", n(t.total_play_hours) + " hours in total") +
+    kpi("Sessions per player", n(t.avg_sessions), pct(d.returning_pct) + " came back at least once") +
+    kpi("Avg worlds cleared", n(t.avg_worlds), n(t.completed_game) + " finished all 30") + "</div>";
+
+  h += '<div class="grid two"><div class="card"><h2>Players per day</h2><p class="sub">Players who played that day, and brand-new players</p>' +
+    legend([["Active players", "#4d8dff"], ["New players", "#ff6b6b"]]) +
+    chart(d.daily, [{ key: "dau", label: "Active", type: "bar", color: "#4d8dff" }, { key: "new_players", label: "New", type: "line", color: "#ff6b6b" }], { label: "Players per day" }) + "</div>" +
+    '<div class="card"><h2>Time spent per day</h2><p class="sub">Average minutes each active player spent, and average session length</p>' +
+    legend([["Minutes per player", "#ffd23f"], ["Session length (min)", "#3ee08f"]]) +
+    chart(d.daily, [{ key: "avg_min_per_player", label: "Min per player", type: "line", color: "#ffd23f" }, { key: "avg_session_min", label: "Session (min)", type: "line", color: "#3ee08f" }], { label: "Time spent", dec: true }) + "</div></div>";
+
+  var ret = function (k, lab) {
+    var x = r[k] || {};
+    return '<tr><td>' + lab + '</td><td class="r">' + (x.pct == null ? '<span class="badge b-gray">not enough data</span>' : pct(x.pct)) + '</td><td class="r">' + n(x.retained) + " of " + n(x.cohort) + "</td></tr>";
+  };
+  h += '<div class="grid two" style="margin-top:12px"><div class="card"><h2>Do players come back?</h2><p class="sub">Share of new players who played again exactly N days after their first visit. Good games: Day 1 above 35%, Day 7 above 12%.</p>' +
+    '<div class="tbl"><table><thead><tr><th>Return on</th><th class="r">Came back</th><th class="r">Players</th></tr></thead><tbody>' +
+    ret("d1", "Day 1") + ret("d3", "Day 3") + ret("d7", "Day 7") + ret("d14", "Day 14") + ret("d30", "Day 30") + "</tbody></table></div></div>" +
+    '<div class="card"><h2>New-player journey</h2><p class="sub">Where people drop off. Each step is how many players reached it.</p>' +
+    hbars(d.funnel, "step", "n", { share: false }) + "</div></div>";
+
+  var rows = (d.cohorts || []).map(function (c) {
+    var cells = (c.retention || []).map(function (v) {
+      if (v == null) return '<td style="color:var(--mut)">·</td>';
+      var a2 = Math.min(0.55, v / 100 * 0.9);
+      return '<td style="background:rgba(77,141,255,' + a2.toFixed(2) + ')">' + v + "%</td>";
+    }).join("");
+    return '<tr><td class="n">' + esc(c.day) + '</td><td class="n">' + n(c.size) + "</td>" + cells + "</tr>";
+  }).join("");
+  h += '<div class="card" style="margin-top:12px"><h2>Cohorts (last 10 days)</h2><p class="sub">Each row is a day players first joined. Columns show how many came back 1 to 7 days later.</p><div class="tbl"><table class="heat"><thead><tr><th>Joined</th><th>Players</th>' +
+    [1, 2, 3, 4, 5, 6, 7].map(function (k) { return "<th>Day " + k + "</th>"; }).join("") + "</tr></thead><tbody>" + (rows || '<tr><td colspan="9" class="empty">No data yet</td></tr>') + "</tbody></table></div></div>";
+  h += '<p class="note">All dates are UTC. “Active” means the player had the game open and was touching it; idle time is not counted.</p>';
+  return h;
+}
+
+/* ---------- levels ---------- */
+function vLevels(d) {
+  var rows = (d.levels || []).map(function (l) {
+    var attempts = Number(l.starts) || 0, wr = attempts ? Math.min(100, 100 * l.wins / attempts) : null;
+    var stuck = Math.max(0, (Number(l.players) || 0) - (Number(l.winners) || 0));
+    var fpa = attempts ? (l.deaths / attempts) : null;
+    var badge = wr == null ? "" : wr >= 75 ? '<span class="badge b-green">Easy</span>' : wr >= 50 ? '<span class="badge b-gold">Fair</span>' : wr >= 30 ? '<span class="badge b-red">Hard</span>' : '<span class="badge b-red">Brutal</span>';
+    return '<tr class="click" data-level="' + l.level + '"><td><strong>World ' + l.level + "</strong></td><td class=\"r\">" + n(l.players) + '</td><td class="r">' + n(attempts) +
+      '</td><td class="r">' + n(l.wins) + '</td><td class="r">' + pct(wr) + '</td><td class="r">' + (fpa == null ? "–" : fpa.toFixed(1)) + '</td><td class="r">' +
+      (l.avg_time == null ? "–" : dur(l.avg_time)) + '</td><td class="r">' + (l.avg_stars == null ? "–" : l.avg_stars) + '</td><td class="r">' + n(stuck) + "</td><td>" + badge + "</td></tr>";
+  }).join("");
+  var wd = (d.world_distribution || []).map(function (w) { return { k: w.worlds === 0 ? "Not past World 1" : w.worlds + " cleared", players: w.players }; });
+  return '<div class="card"><h2>World by world</h2><p class="sub">All time. Click a row to see where players fall. “Stuck” = players who tried but never cleared it. Win rate is per attempt, so a hard world shows a low number.</p>' +
+    '<div class="tbl"><table><thead><tr><th>World</th><th class="r">Players</th><th class="r">Attempts</th><th class="r">Wins</th><th class="r">Win rate</th><th class="r">Falls / try</th><th class="r">Avg win time</th><th class="r">Avg ★</th><th class="r">Stuck</th><th></th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="10" class="empty">No level data yet. It appears once players start playing.</td></tr>') + '</tbody></table></div></div>' +
+    '<div id="level-detail"></div>' +
+    '<div class="card" style="margin-top:12px"><h2>How far have players got?</h2><p class="sub">Number of players by worlds cleared. A big bar means many players stop there.</p>' + hbars(wd, "k", "players", { share: true }) + "</div>";
+}
+function bindLevels() {
+  $("view").querySelectorAll("tr[data-level]").forEach(function (tr) {
+    tr.onclick = function () {
+      var lv = Number(tr.dataset.level); $("level-detail").innerHTML = '<div class="card" style="margin-top:12px"><div class="empty">Loading…</div></div>';
+      api("level?n=" + lv).then(function (x) {
+        var b = x.death_buckets || [];
+        var max = Math.max.apply(null, b.map(function (q) { return q.n; }).concat([1]));
+        var last = b.length ? b[b.length - 1].b : 0, cols = "";
+        for (var i = 0; i <= last; i++) {
+          var f = b.find(function (q) { return q.b === i; }), v = f ? f.n : 0;
+          cols += '<div title="Position ' + (i * 100) + "–" + (i * 100 + 99) + " px: " + v + ' falls" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:6px">' +
+            '<div style="width:100%;height:' + Math.max(1, (v / max) * 120) + 'px;background:' + (v === max && v > 0 ? "var(--red)" : "var(--blue)") + ';border-radius:3px 3px 0 0;opacity:' + (v ? 1 : 0.2) + '"></div></div>';
+        }
+        $("level-detail").innerHTML = '<div class="card" style="margin-top:12px"><h2>World ' + lv + ': where players fall</h2><p class="sub">Each bar is a 100 px stretch of the world from the start (left) to the goal (right). The red bar is the deadliest spot.' +
+          ' Left the level early: ' + n(x.quit_count) + " times · Fastest win: " + (x.fastest == null ? "–" : dur(x.fastest)) + " · Median win: " + (x.median_time == null ? "–" : dur(x.median_time)) + "</p>" +
+          (b.length ? '<div style="display:flex;gap:2px;align-items:flex-end;height:130px;overflow-x:auto">' + cols + "</div>" : '<div class="empty">No falls recorded for this world yet.</div>') + "</div>";
+        $("level-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }).catch(function () {});
+    };
+  });
+}
+
+/* ---------- players ---------- */
+function vPlayers() {
+  return '<div class="card"><div class="row"><input type="search" id="pq" placeholder="Search by name or player ID" value="' + esc(state.pq) + '" />' +
+    '<select id="psort"><option value="last_seen_at">Sort: last seen</option><option value="created_at">Sort: joined</option><option value="play_seconds">Sort: play time</option><option value="worlds_cleared">Sort: worlds cleared</option><option value="stars">Sort: stars</option><option value="sessions_count">Sort: visits</option><option value="balance">Sort: BC balance</option><option value="name">Sort: name</option></select>' +
+    '<button class="btn alt small" id="pdir">' + (state.pdir === "desc" ? "High → low" : "Low → high") + '</button></div><div id="ptable"><div class="empty">Loading…</div></div></div>';
+}
+function loadPlayers() {
+  $("psort").value = state.psort;
+  var timer; $("pq").oninput = function () { clearTimeout(timer); var v = this.value; timer = setTimeout(function () { state.pq = v; state.ppage = 1; loadPlayers(); }, 350); };
+  $("psort").onchange = function () { state.psort = this.value; state.ppage = 1; loadPlayers(); };
+  $("pdir").onclick = function () { state.pdir = state.pdir === "desc" ? "asc" : "desc"; state.ppage = 1; render(); };
+  api("players?q=" + encodeURIComponent(state.pq) + "&sort=" + state.psort + "&dir=" + state.pdir + "&page=" + state.ppage + "&size=25").then(function (r) {
+    var rows = r.rows.map(function (p) {
+      return '<tr class="click" data-id="' + esc(p.id) + '"><td><strong>' + esc(p.name || "(no name)") + '</strong></td><td>' + esc(p.country || "–") + '</td><td>' + esc(p.device || "–") + " · " + esc(p.os || "") + (p.is_pwa ? ' <span class="badge b-green">app</span>' : "") +
+        '</td><td>' + esc((RANKS[p.rank_index] || RANKS[0]).split(" · ")[0]) + '</td><td class="r">' + n(p.worlds_cleared) + '</td><td class="r">' + n(p.stars) + '</td><td class="r">' + dur(p.play_seconds) + '</td><td class="r">' + n(p.sessions_count) +
+        '</td><td class="r">' + n(p.balance) + "</td><td>" + ago(p.last_seen_at) + "</td></tr>";
+    }).join("");
+    var pages = Math.max(1, Math.ceil(r.total / r.size));
+    $("ptable").innerHTML = '<div class="tbl"><table><thead><tr><th>Name</th><th>Country</th><th>Device</th><th>Rank</th><th class="r">Worlds</th><th class="r">Stars</th><th class="r">Play time</th><th class="r">Visits</th><th class="r">BC</th><th>Last seen</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="10" class="empty">No players found</td></tr>') + '</tbody></table></div><div class="pager"><span>' + n(r.total) + ' players</span><button class="btn alt small" id="pprev" ' + (r.page <= 1 ? "disabled" : "") + '>‹ Prev</button><span>Page ' + r.page + " of " + pages + '</span><button class="btn alt small" id="pnext" ' + (r.page >= pages ? "disabled" : "") + ">Next ›</button></div>";
+    $("pprev").onclick = function () { state.ppage--; loadPlayers(); };
+    $("pnext").onclick = function () { state.ppage++; loadPlayers(); };
+    $("ptable").querySelectorAll("tr[data-id]").forEach(function (tr) { tr.onclick = function () { openPlayer(tr.dataset.id); }; });
+  }).catch(function (e) { if (e.message !== "auth") $("ptable").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; });
+}
+function evText(e) {
+  var d = e.data || {}, L = e.level ? "World " + e.level : "";
+  switch (e.type) {
+    case "level_start": return "Started " + L;
+    case "level_win": return "Cleared " + L + " · " + (d.st || 0) + "★ · " + dur(d.t) + " · " + (d.d || 0) + " falls";
+    case "level_death": return "Fell in " + L + (d.x != null ? " at " + d.x + " px" : "");
+    case "level_quit": return "Left " + L + " early";
+    case "login_claim": return "Claimed login reward, day " + d.day;
+    case "journey_claim": return "Claimed Journey gift for " + d.at + " worlds";
+    case "trophy_claim": return "Trophy: " + d.id + " (+" + d.bc + " BC)";
+    case "box_open": return "Opened a Gift Box";
+    case "purchase": return "Bought " + d.item + " (" + d.cat + ") for " + n(d.price) + " BC";
+    case "daily_complete": return "Finished the daily challenge";
+    case "install": return "Installed the app";
+    case "error": return "Error: " + d.m;
+    default: return e.type;
+  }
+}
+function openPlayer(id) {
+  $("modal").classList.remove("hid"); $("sheet").innerHTML = '<div class="empty">Loading…</div>';
+  api("player?id=" + encodeURIComponent(id)).then(function (r) {
+    var p = r.player;
+    var kv = [["Rank", (RANKS[p.rank_index] || RANKS[0])], ["Worlds cleared", n(p.worlds_cleared) + " / 30"], ["Stars", n(p.stars) + " / 90"], ["Play time", dur(p.play_seconds)], ["Visits", n(p.sessions_count)],
+      ["Joined", new Date(p.created_at).toLocaleDateString()], ["Last seen", ago(p.last_seen_at)], ["Country", p.country || "–"], ["Device", (p.device || "–") + " · " + (p.os || "") + " · " + (p.browser || "")],
+      ["Installed app", p.is_pwa ? "Yes" : "No"], ["BC balance", n(p.balance)], ["BC spent", n(p.spent)], ["Rings", n(p.rings)], ["Enemies stomped", n(p.kills)], ["Falls", n(p.deaths)], ["Clean clears", n(p.flawless)],
+      ["Daily challenges", n(p.daily_done)], ["Trophies claimed", n(p.trophies_claimed) + " / 50"], ["Gift boxes opened", n(p.boxes_opened)], ["Login streak", n(p.login_streak) + " (best " + n(p.best_streak) + ")"], ["Game version", p.app_version || "–"]];
+    $("sheet").innerHTML = '<div class="sheet-head"><div><h2>' + esc(p.name || "(no name)") + '</h2><div class="stamp">ID ' + esc(p.id) + '</div></div><button class="btn alt small" id="close-modal">Close</button></div>' +
+      '<div class="kv">' + kv.map(function (x) { return "<div><small>" + esc(x[0]) + "</small>" + esc(x[1]) + "</div>"; }).join("") + "</div>" +
+      '<h3 style="margin:8px 0">Recent activity</h3><div class="tbl"><table><tbody>' + (r.events.length ? r.events.map(function (e) { return "<tr><td>" + ago(e.created_at) + "</td><td>" + esc(evText(e)) + "</td></tr>"; }).join("") : '<tr><td class="empty">No events yet</td></tr>') + "</tbody></table></div>" +
+      '<h3 style="margin:16px 0 8px">Recent visits</h3><div class="tbl"><table><tbody>' + (r.sessions.length ? r.sessions.map(function (s) { return "<tr><td>" + new Date(s.started_at).toLocaleString() + "</td><td>" + dur(s.seconds) + (s.is_pwa ? ' <span class="badge b-green">app</span>' : "") + "</td></tr>"; }).join("") : '<tr><td class="empty">None</td></tr>') + "</tbody></table></div>";
+    $("close-modal").onclick = closeModal;
+  }).catch(function (e) { if (e.message !== "auth") $("sheet").innerHTML = '<div class="empty">' + esc(e.message) + '</div><button class="btn alt small" id="close-modal">Close</button>'; if ($("close-modal")) $("close-modal").onclick = closeModal; });
+}
+function closeModal() { $("modal").classList.add("hid"); }
+$("modal").addEventListener("click", function (e) { if (e.target === $("modal")) closeModal(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+
+/* ---------- rewards & economy ---------- */
+function vFeatures(d) {
+  var ev = d.events || {}, ec = d.economy || {};
+  var rc = function (k) { return Number(ev[k]) || 0; };
+  var h = '<div class="grid kpis">' +
+    kpi("Login rewards claimed", n(rc("login_claim")), "in this date range") +
+    kpi("Trophies claimed", n(rc("trophy_claim")), "avg per player: " + n(ec.avg_trophies)) +
+    kpi("Gift boxes opened", n(ec.boxes_opened), "all time") +
+    kpi("Daily challenges done", n(rc("daily_complete")), "in this date range") +
+    kpi("Shop purchases", n(rc("purchase")), "in this date range") +
+    kpi("BC in players’ wallets", n(ec.total_balance), "median " + n(ec.median_balance) + " · avg " + n(ec.avg_balance)) +
+    kpi("BC spent (all time)", n(ec.total_spent), "") + "</div>";
+  h += '<div class="grid two"><div class="card"><h2>Login trail: where do streaks break?</h2><p class="sub">How many times each day of the 7-day trail was claimed. A big drop shows where players stop coming back.</p>' +
+    hbars((d.login_days || []).map(function (x) { return { k: "Day " + x.day, n: x.n }; }), "k", "n", { color: "linear-gradient(90deg,#ffd23f,#ff9a3c)" }) + "</div>" +
+    '<div class="card"><h2>Current login streaks</h2><p class="sub">Players by their streak right now</p>' +
+    hbars((d.streaks || []).map(function (x) { return { k: x.streak === 0 ? "No streak" : "Day " + x.streak, n: x.players }; }), "k", "n", { share: true }) + "</div></div>";
+  h += '<div class="grid two" style="margin-top:12px"><div class="card"><h2>Most claimed trophies</h2><p class="sub">Easy trophies at the top are fine. Trophies nobody claims may be too hard.</p>' +
+    hbars((d.top_trophies || []).slice(0, 15), "id", "n", { color: "linear-gradient(90deg,#3ee08f,#7ff0b9)" }) + "</div>" +
+    '<div class="card"><h2>Best-selling shop items</h2><p class="sub">By number of purchases</p><div class="tbl"><table><thead><tr><th>Item</th><th class="r">Sold</th><th class="r">BC spent</th></tr></thead><tbody>' +
+    ((d.top_purchases || []).map(function (x) { return "<tr><td>" + esc(x.item) + '</td><td class="r">' + n(x.n) + '</td><td class="r">' + n(x.bc) + "</td></tr>"; }).join("") || '<tr><td colspan="3" class="empty">No purchases yet</td></tr>') + "</tbody></table></div></div></div>";
+  h += '<div class="card" style="margin-top:12px"><h2>Ranks</h2><p class="sub">Players by rank</p>' +
+    hbars((d.ranks || []).map(function (x) { return { k: RANKS[x.rank] || "Rank " + x.rank, n: x.players }; }), "k", "n", { share: true, color: "linear-gradient(90deg,#d9733e,#ffd23f)" }) + "</div>";
+  return h;
+}
+
+/* ---------- devices & health ---------- */
+function vDevices(d) {
+  var t = d.totals;
+  var h = '<div class="grid kpis">' + kpi("Installed the app", n(t.pwa_players), t.players ? pct(100 * t.pwa_players / t.players) + " of players" : "") +
+    kpi("Errors in this range", n((d.errors || []).reduce(function (s, e) { return s + e.n; }, 0)), (d.errors || []).length + " different problems", (d.errors || []).length ? "warn" : "good") + "</div>";
+  h += '<div class="grid two"><div class="card"><h2>Devices</h2>' + hbars(d.devices, "k", "n", { share: true }) + "</div>" +
+    '<div class="card"><h2>Operating systems</h2>' + hbars(d.os, "k", "n", { share: true }) + "</div>" +
+    '<div class="card"><h2>Browsers</h2>' + hbars(d.browsers, "k", "n", { share: true }) + "</div>" +
+    '<div class="card"><h2>Countries</h2>' + hbars(d.countries, "k", "n", { share: true }) + "</div>" +
+    '<div class="card"><h2>Game versions</h2>' + hbars(d.versions, "k", "n", { share: true }) + "</div></div>";
+  h += '<div class="card" style="margin-top:12px"><h2>Errors from players’ devices</h2><p class="sub">Crashes the game reported. Fix the ones with the highest counts first.</p><div class="tbl"><table><thead><tr><th>Message</th><th class="r">Times</th><th>Last seen</th></tr></thead><tbody>' +
+    ((d.errors || []).map(function (e) { return "<tr><td style=\"white-space:normal\">" + esc(e.msg) + '</td><td class="r">' + n(e.n) + "</td><td>" + ago(e.last) + "</td></tr>"; }).join("") || '<tr><td colspan="3" class="empty">No errors reported. 🎉</td></tr>') + "</tbody></table></div></div>";
+  return h;
+}
+
+/* ---------- start ---------- */
+fetch("/api/admin/me", { credentials: "same-origin" }).then(function (r) { if (r.ok) { showApp(); load(); } else showLogin(); }).catch(showLogin);
+</script>
+</body>
+</html>

@@ -26,7 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <link rel="stylesheet" href="styles.css?v=33" />
   </head>
   <body>
     <canvas id="c"></canvas>
@@ -156,6 +156,7 @@
             required
           />
           <p class="welcome-error" id="welcome-error" aria-live="polite"></p>
+          <p class="welcome-note">We collect anonymous play stats to improve the game. You can turn this off in Settings.</p>
           <div class="welcome-actions">
             <button class="btn" type="submit">Let’s go</button>
             <button class="btn alt" id="welcome-cancel" type="button">Cancel</button>
@@ -291,6 +292,12 @@
             <output id="effects-volume-value" for="effects-volume">100%</output>
           </div>
         </div>
+        <div class="volume-setting">
+          <label class="toggle-row" for="analytics-toggle">
+            <span>Share anonymous play stats<small>Helps us improve the game. We never collect anything personal.</small></span>
+            <input id="analytics-toggle" type="checkbox" checked />
+          </label>
+        </div>
         <button class="btn alt" id="settings-back">Back</button>
       </div>
     </div>
@@ -383,6 +390,42 @@
         </div>
       </section>
     </div>
+    <div class="mw hid" id="mwelcome" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="mw-title">
+      <div class="mw-inner">
+        <header class="mw-brand">
+          <span class="mw-logo" aria-hidden="true"></span>
+          <h1 id="mw-title">Bounce <span>Reborn</span></h1>
+          <p>Roll &middot; Bounce &middot; Spring</p>
+        </header>
+        <div class="mw-preview" aria-hidden="true">
+          <i class="mw-sun"></i><i class="mw-cloud c1"></i><i class="mw-cloud c2"></i>
+          <i class="mw-hills far"></i><i class="mw-hills near"></i>
+          <i class="mw-ring" style="--p:.2;--y:34%"></i>
+          <i class="mw-ring" style="--p:.69;--y:18%"></i>
+          <i class="mw-spike" style="--p:.69"></i>
+          <i class="mw-ring" style="--p:.88;--y:52%"></i>
+          <i class="mw-ground"></i>
+          <i class="mw-shadow"></i>
+          <i class="mw-ball"></i>
+        </div>
+        <div class="mw-actions">
+          <p class="mw-greet" id="mw-greet">30 worlds. Endless bounce.</p>
+          <button class="btn mw-play" id="mw-play" type="button">PLAY NOW</button>
+          <p class="mw-hint"><span class="mw-phone" aria-hidden="true"></span>Best played in landscape</p>
+          <p class="mw-tip hid" id="mw-tip">Tip: tap Share, then &ldquo;Add to Home Screen&rdquo; for full screen.</p>
+        </div>
+      </div>
+    </div>
+    <div class="rot hid" id="rotate" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="rot-title" aria-describedby="rot-msg">
+      <div class="rot-card">
+        <div class="rot-phone" aria-hidden="true"><i></i></div>
+        <h2 id="rot-title">Rotate your device</h2>
+        <p id="rot-msg">Bounce Reborn is played in landscape.</p>
+        <p class="rot-tip hid" id="rot-tip">Not rotating? Turn off Portrait Orientation Lock in Control Center.</p>
+        <button class="btn alt rot-alt" id="rotate-alt" type="button">Back to dashboard</button>
+      </div>
+    </div>
+    <script src="track.js"></script>
     <script src="app.js"></script>
     <script src="update.js?v=2"></script>
   </body>
